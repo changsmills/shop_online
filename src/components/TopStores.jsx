@@ -115,7 +115,10 @@ export default function TopStores({ navigate, mobileCategory }) {
   }, [stores, locationKey, categoryId, i18n.language]); 
 
   const renderHeader = () => (
-<div className="flex justify-between items-center px-3 py-3 md:px-2  md:py-3 bg-[#fff7ed] dark:bg-[#1e293b] dark:border-b dark:border-[#334155] rounded-t-xl mb-2.5 md:mb-4 text-black dark:text-white">
+  <div 
+    data-aos="fade-down" 
+    className="flex justify-between items-center px-3 md:px-5 py-2 md:py-3 bg-[#fff7ed] dark:bg-[#1e293b] dark:border-b dark:border-[#334155] rounded-t-xl mb-2.5 md:mb-4 text-black dark:text-white"
+  >
         <div className="flex flex-col">
         <div className="flex items-center gap-1.5 md:gap-2.5">
           <div className="w-6 h-6 md:w-8 md:h-8 rounded-full bg-orange-100 dark:bg-orange-500/20 flex items-center justify-center shrink-0">
@@ -195,7 +198,7 @@ export default function TopStores({ navigate, mobileCategory }) {
         )}
 
         <div ref={scrollContainerRef} className="flex flex-nowrap overflow-x-auto overflow-y-hidden scroll-smooth px-1 py-2 pb-1 md:pb-5 w-full gap-1 md:gap-3 snap-x snap-mandatory [&::-webkit-scrollbar]:hidden [-ms-overflow-style:none] [scrollbar-width:none]">
-          {stores.map((store) => {
+          {stores.map((store, index) => {
             let officeImg = 'https://via.placeholder.com/300x150?text=Verified+Store';
             try {
               if (store.office_images) {
@@ -207,6 +210,8 @@ export default function TopStores({ navigate, mobileCategory }) {
             return (
               <div
                 key={store.id}
+                   data-aos="fade-right" 
+                   data-aos-delay={index < 5 ? index * 100 : 0}
                 className="flex-[0_0_calc((100%-16px)/2.0)] min-w-[calc((100%-16px)/2.0)] 
                   sm:flex-[0_0_calc((100%-35px)/3.5)] sm:min-w-[calc((100%-35px)/3.5)] 
                   md:flex-[0_0_calc((100%-54px)/4.5)] md:min-w-[calc((100%-54px)/4.5)] 

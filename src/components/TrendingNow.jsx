@@ -81,7 +81,10 @@ export default function TrendingNow({ navigate, mobileCategory, getCategoryDispl
   }, [products]);
 
   const renderHeader = () => (
-    <div className="flex justify-between items-center px-3 md:px-5 py-2 md:py-3 bg-[#fff7ed] dark:bg-[#1e293b] dark:border-b dark:border-[#334155] rounded-t-xl mb-2.5 md:mb-4 text-black dark:text-white">
+  <div 
+    data-aos="fade-down" 
+    className="flex justify-between items-center px-3 md:px-5 py-2 md:py-3 bg-[#fff7ed] dark:bg-[#1e293b] dark:border-b dark:border-[#334155] rounded-t-xl mb-2.5 md:mb-4 text-black dark:text-white"
+  >
       <div className="flex flex-col">
         <div className="flex items-center gap-1.5 md:gap-2.5">
           <TrendingUp className="text-[#8b5cf6] dark:text-[#a78bfa] w-[18px] h-[18px] md:w-6 md:h-6" />
@@ -164,13 +167,16 @@ export default function TrendingNow({ navigate, mobileCategory, getCategoryDispl
         overflow-y-hidden scroll-smooth px-0.5 py-2 pb-1 w-full gap-1 md:gap-3 
         snap-x snap-mandatory [&::-webkit-scrollbar]:hidden [-ms-overflow-style:none] [scrollbar-width:none]">
           {products.map((item, index) => (
-            <div 
-              key={item.id} 
-              className="flex-[0_0_calc((100%-17.6px)/2.0)] min-w-[calc((100%-17.6px)/2.0)] 
-              sm:flex-[0_0_calc((100%-35px)/3.5)] sm:min-w-[calc((100%-35px)/3.5)] 
-              md:flex-[0_0_calc((100%-54px)/4.5)] md:min-w-[calc((100%-54px)/4.5)] 
-              lg:flex-[0_0_calc((100%-66px)/5.5)] lg:min-w-[calc((100%-66px)/5.5)] snap-start"
-            >
+          <div 
+           key={item.id} 
+    // 🔥 Ongeza AOS hapa
+          data-aos="fade-right" 
+     data-aos-delay={index < 5 ? index * 100 : 0} // Delay kwa bidhaa 5 za mwanzo tu
+       className="flex-[0_0_calc((100%-17.6px)/2.0)] min-w-[calc((100%-17.6px)/2.0)] 
+    sm:flex-[0_0_calc((100%-35px)/3.5)] sm:min-w-[calc((100%-35px)/3.5)] 
+    md:flex-[0_0_calc((100%-54px)/4.5)] md:min-w-[calc((100%-54px)/4.5)] 
+    lg:flex-[0_0_calc((100%-66px)/5.5)] lg:min-w-[calc((100%-66px)/5.5)] snap-start"
+      >
               <DashboardCard
                 image={item.cover_image_url || item.cover_image}
                 price={item.price}

@@ -78,7 +78,9 @@ export default function RecentlyViewed({ navigate, compact = false }) {
 
   // ========== HEADER ==========
   const renderHeader = () => (
-    <div className={`flex justify-between items-center ${compact ? 'p-0 mb-2.5 bg-transparent border-none' : ' px-3 py-3 md:px-2  md:py-3 bg-[#fff7ed] dark:bg-[#1a1a2e] border-b border-transparent dark:border-[#334155] rounded-t-xl mb-2.5 md:mb-4'} text-black dark:text-white`}>
+    <div 
+    data-aos="fade-down"
+    className={`flex justify-between items-center ${compact ? 'p-0 mb-2.5 bg-transparent border-none' : ' px-3 py-3 md:px-2  md:py-3 bg-[#fff7ed] dark:bg-[#1a1a2e] border-b border-transparent dark:border-[#334155] rounded-t-xl mb-2.5 md:mb-4'} text-black dark:text-white`}>
       <div className="flex flex-col">
         <div className={`flex items-center ${compact ? 'gap-1.5' : 'gap-1.5 md:gap-2.5'}`}>
           <History className={`text-[#10b981] dark:text-[#34d399] ${compact ? 'w-4.5 h-4.5' : 'w-4 h-4 md:w-6 md:h-6'}`} />
@@ -158,9 +160,11 @@ export default function RecentlyViewed({ navigate, compact = false }) {
           ref={scrollContainerRef} 
           className={`flex flex-nowrap overflow-x-auto overflow-y-hidden scroll-smooth px-0 py-2 w-full snap-x snap-mandatory [&::-webkit-scrollbar]:hidden [-ms-overflow-style:none] [scrollbar-width:none] ${compact ? 'gap-0 p-0 flex-1 min-h-0' : 'gap-1.5 md:gap-3 pb-1'}`}
         >
-          {products.map((product) => (
+          {products.map((product, index) => (
             <div 
-              key={product.id} 
+              key={product.id}
+              data-aos="fade-right"
+              data-aos-delay={index < 5 ? index * 100 : 0} 
               className={`${compact ? 'flex-[0_0_100%] min-w-[100%] max-w-[100%] snap-center m-0 h-full flex flex-col' : 'flex-[0_0_calc((100%-16px)/2.1)] min-w-[calc((100%-16px)/2.1)] sm:flex-[0_0_calc((100%-35px)/3.5)] sm:min-w-[calc((100%-35px)/3.5)] md:flex-[0_0_calc((100%-54px)/4.5)] md:min-w-[calc((100%-54px)/4.5)] lg:flex-[0_0_calc((100%-78px)/6.5)] lg:min-w-[calc((100%-78px)/6.5)] snap-start'}`}
             >
               <DashboardCard

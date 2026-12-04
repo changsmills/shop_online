@@ -1,16 +1,16 @@
-import { useMemo } from "react";
+import { useMemo, useEffect } from "react";
 import api from "../axiosConfig";
 import ProductCard from "../components/ProductCard";
-import { useInfiniteQuery } from '@tanstack/react-query'; // 1. Ingiza useInfiniteQuery
+import { useInfiniteQuery } from '@tanstack/react-query';
 
 const ITEMS_PER_PAGE = 30;
 
-// 2. Function ya kuchukua data (Inatengeneza params zote zako)
+// 2. Function ya kuchukua data
 const fetchProductsData = async ({ pageParam = 0, queryKey }) => {
   const [_, paramsObj] = queryKey;
-  const { 
-    storeId, search, categoryId, leafId, subId, parentId, 
-    cleanSection, sortBy, order, minPrice, maxPrice, filterType, priorityId 
+  const {
+    storeId, search, categoryId, leafId, subId, parentId,
+    cleanSection, sortBy, order, minPrice, maxPrice, filterType, priorityId
   } = paramsObj;
 
   const params = {};
@@ -77,8 +77,8 @@ const fetchProductsData = async ({ pageParam = 0, queryKey }) => {
   let sanitizedData = data.map(p => {
     const beiKubwa = parseFloat(p.price) || 0;
     const beiYaOfa = parseFloat(p.original_price) || 0;
-    const discountPercent = (beiKubwa > beiYaOfa && beiYaOfa > 0) 
-      ? Math.round(((beiKubwa - beiYaOfa) / beiKubwa) * 100) 
+    const discountPercent = (beiKubwa > beiYaOfa && beiYaOfa > 0)
+      ? Math.round(((beiKubwa - beiYaOfa) / beiKubwa) * 100)
       : 0;
     return {
       ...p,
@@ -99,7 +99,7 @@ const fetchProductsData = async ({ pageParam = 0, queryKey }) => {
   // 🔥 FILTER YA KUTENGANISHA SECTIONS
   const isTopDealsSection = cleanSection === "Top Deals" || cleanSection === "top-deals" || cleanSection === "Top deals";
   const isRecentlyViewedSection = cleanSection === "Recently Viewed" || cleanSection === "recently-viewed" || cleanSection === "recently_viewed";
-        
+
   if (!isTopDealsSection && !isRecentlyViewedSection) {
     sanitizedData = sanitizedData.filter(p => {
       const price = parseFloat(p.price) || 0;
@@ -114,7 +114,7 @@ const fetchProductsData = async ({ pageParam = 0, queryKey }) => {
     const priorityItem = sanitizedData.find(p => p.id === priorityId);
     if (priorityItem) {
       const otherItems = sanitizedData.filter(p => p.id !== priorityId);
-      sanitizedData = [priorityItem, ...otherItems]; 
+      sanitizedData = [priorityItem, ...otherItems];
     }
   }
 
@@ -125,26 +125,26 @@ const fetchProductsData = async ({ pageParam = 0, queryKey }) => {
   };
 };
 
-export default function ProductList({ 
+export default function ProductList({
   storeId = null,
   search,
-  category = "All", 
+  category = "All",
   categoryId = null,
   leafId = null,
   subId = null,
   parentId = null,
-  section = "",      
-  priorityId = null, 
-  sortBy = "created_at", 
+  section = "",
+  priorityId = null,
+  sortBy = "created_at",
   order = "desc",
-  minPrice = 0, 
-  maxPrice = Infinity, 
+  minPrice = 0,
+  maxPrice = Infinity,
   limit = null,
   filterType = null,
   isMobile = false,
-  onLoad 
+  onLoad
 }) {
-  
+
   // 🔥 Safisha section mara moja
   const cleanSection = useMemo(() => {
     if (!section) return "";
@@ -160,14 +160,14 @@ export default function ProductList({
     isLoading,
     error
   } = useInfiniteQuery({
-    queryKey: ['productsList', { 
-      storeId, search, categoryId, leafId, subId, parentId, 
-      cleanSection, sortBy, order, minPrice, maxPrice, filterType, priorityId 
+    queryKey: ['productsList', {
+      storeId, search, categoryId, leafId, subId, parentId,
+      cleanSection, sortBy, order, minPrice, maxPrice, filterType, priorityId
     }],
     queryFn: fetchProductsData,
     initialPageParam: 0,
     getNextPageParam: (lastPage) => lastPage.nextPage,
-    staleTime: 1000 * 60 * 5, // Cache kwa dakika 5
+    staleTime: 1000 * 60 * 5,
   });
 
   // Gabanya data zote zilizochukuliwa kuwa orodha moja
@@ -175,11 +175,11 @@ export default function ProductList({
     return data?.pages.flatMap(page => page.data) || [];
   }, [data]);
 
-  // 🔥 FILTERED PRODUCTS (Kama unataka limit au local search)
+  // 🔥 FILTERED PRODUCTS
   const filteredProducts = useMemo(() => {
     let result = allProducts;
     if (search && !isLoading && allProducts.length > 0) {
-      result = result.filter(p => 
+      result = result.filter(p =>
         p.name?.toLowerCase().includes(search.toLowerCase())
       );
     }
@@ -197,12 +197,18 @@ export default function ProductList({
     }
   };
 
-  // 5. Add/Remove scroll listener
-  // Tumeongeza setTimeout ndogo ili kuzuia kuita fetchNextPage mara nyingi
-  useMemo(() => {
+  // 5. Add/Remove scroll listener — ✅ useMemo -> useEffect (fix memory leak)
+  useEffect(() => {
     window.addEventListener("scroll", handleScroll, { passive: true });
     return () => window.removeEventListener("scroll", handleScroll);
   }, [hasNextPage, isFetchingNextPage]);
+
+  // 🔥 AOS.refresh() baada ya data kupatikana (infinite scroll + initial load)
+  useEffect(() => {
+    if (!isLoading && allProducts.length > 0) {
+      import('aos').then(AOS => AOS.default.refresh());
+    }
+  }, [isLoading, allProducts.length]);
 
   // 🔥 ERROR
   if (error && allProducts.length === 0) {
@@ -211,8 +217,8 @@ export default function ProductList({
         <div className="text-5xl mb-4">⚠️</div>
         <h3 className="text-xl font-semibold mb-2">Hitilafu Imetokea</h3>
         <p className="text-gray-500 mb-4">{error.message}</p>
-        <button 
-          onClick={() => window.location.reload()} 
+        <button
+          onClick={() => window.location.reload()}
           className="px-6 py-2 bg-blue-500 text-white rounded-lg hover:bg-blue-600 transition-colors"
         >
           Jaribu Tena
@@ -221,7 +227,7 @@ export default function ProductList({
     );
   }
 
-  // 🔥 SKELETON (Inaonekana tu kama hakuna bidhaa kabisa)
+  // 🔥 SKELETON
   if (isLoading && allProducts.length === 0) {
     return (
       <div className="w-full">
@@ -241,7 +247,7 @@ export default function ProductList({
     );
   }
 
-  // 🔥 EMPTY STATE (Inaonekana tu kama hakuna bidhaa na hakuna loading)
+  // 🔥 EMPTY STATE
   if (!isLoading && allProducts.length === 0 && !error) {
     return (
       <div className="w-full flex flex-col items-center justify-center py-20 px-4">
@@ -252,11 +258,11 @@ export default function ProductList({
           Bidhaa Hazijapatikana
         </h3>
         <p className="text-gray-500 dark:text-gray-400 max-w-sm text-center mb-8">
-          Samahani, kwa sasa hatuna bidhaa kwenye kategoria ya 
-          <span className="font-semibold text-orange-600"> "{category}"</span>. 
+          Samahani, kwa sasa hatuna bidhaa kwenye kategoria ya
+          <span className="font-semibold text-orange-600"> "{category}"</span>.
           Tunaongeza bidhaa mpya kila siku, tafadhali rudi baadaye!
         </p>
-        <button 
+        <button
           onClick={() => window.location.href = '/'}
           className="flex items-center gap-2 px-8 py-3 bg-gray-900 dark:bg-white text-white dark:text-black font-medium rounded-lg hover:bg-black dark:hover:bg-gray-200 transition-all active:scale-95 shadow-lg"
         >
@@ -270,13 +276,19 @@ export default function ProductList({
   return (
     <div className="w-full">
       <div className={`grid gap-4 w-full ${isMobile ? 'grid-cols-2 px-4' : 'grid-cols-6 px-4'}`}>
-        {filteredProducts.map((product) => (
-          <ProductCard 
-            key={product.id} 
-            product={product}
-            isMobile={isMobile}
-            isPriority={product.id === priorityId}
-          />
+        {filteredProducts.map((product, index) => (
+          <div
+            key={product.id}
+            data-aos="fade-up"
+            data-aos-delay={index < 12 ? (index % (isMobile ? 6 : 12)) * 50 : 0}
+            className="w-full"
+          >
+            <ProductCard
+              product={product}
+              isMobile={isMobile}
+              isPriority={product.id === priorityId}
+            />
+          </div>
         ))}
       </div>
 
@@ -287,7 +299,7 @@ export default function ProductList({
           <p className="text-gray-500 dark:text-gray-400 text-sm">Inavuta bidhaa zaidi...</p>
         </div>
       )}
-      
+
       {/* Mwisho wa bidhaa */}
       {!hasNextPage && allProducts.length > 0 && (
         <div className="flex items-center justify-center gap-4 my-10">

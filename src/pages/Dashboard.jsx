@@ -775,7 +775,16 @@ useEffect(() => {
               ) : featuredProducts.length > 0 ? (
                 <>
                   {featuredProducts.map((leaf) => (
-                    <div key={leaf.id} onClick={() => {}} className="flex flex-col items-center text-center cursor-pointer p-1 rounded-lg transition-colors hover:bg-gray-50 dark:hover:bg-[#0a0a0a]">
+                    <div 
+                      key={leaf.id} 
+                      /* 🔥 PAMEBAILISHWA: Sasa inatumia window.open kama unavyotaka */
+                      onClick={() => { 
+                        const leafId = leaf.leaf_category_id || leaf.id;
+                        window.open(`/category/${leafId}`, '_blank');
+                        setActiveMenu(null); 
+                      }} 
+                      className="flex flex-col items-center text-center cursor-pointer p-1 rounded-lg transition-colors hover:bg-gray-50 dark:hover:bg-[#0a0a0a]"
+                    >
                       <div className="w-16 h-16 sm:w-[68px] sm:h-[68px] rounded-full overflow-hidden bg-gray-100 dark:bg-[#1a1a1a] mb-1.5 flex items-center justify-center shrink-0">
                         <img src={leaf.cover_image_url || placeholderImg} alt={leaf.name} className="w-full h-full object-cover" />
                       </div>
@@ -811,7 +820,16 @@ useEffect(() => {
               ) : leafsForSub.length > 0 ? (
                 <>
                   {leafsForSub.map((leaf) => (
-                    <div key={leaf.id} onClick={() => {}} className="flex flex-col items-center text-center cursor-pointer p-1 rounded-lg transition-colors hover:bg-gray-50 dark:hover:bg-[#0a0a0a]">
+                    <div 
+                      key={leaf.id} 
+                      /* 🔥 PAMEBAILISHWA: Sasa inatumia window.open kama unavyotaka */
+                      onClick={() => { 
+                        const leafId = leaf.leaf_category_id || leaf.id;
+                        window.open(`/category/${leafId}`, '_blank');
+                        setActiveMenu(null); 
+                      }} 
+                      className="flex flex-col items-center text-center cursor-pointer p-1 rounded-lg transition-colors hover:bg-gray-50 dark:hover:bg-[#0a0a0a]"
+                    >
                       <div className="w-16 h-16 sm:w-[68px] sm:h-[68px] rounded-full overflow-hidden bg-gray-100 dark:bg-[#1a1a1a] mb-1.5 flex items-center justify-center shrink-0">
                         <img src={leaf.cover_image_url || leaf.cover_image || placeholderImg} alt={leaf.name} className="w-full h-full object-cover" />
                       </div>

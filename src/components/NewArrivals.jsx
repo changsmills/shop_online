@@ -120,7 +120,9 @@ const categoryId = mobileCategory?.isAll ? 'all' : (mobileCategory?.id || 'all')
   }, [products, mobileCategory?.id, i18n.language]);
 
   const renderHeader = () => (
-    <div className="flex justify-between items-center px-3 py-3 bg-[#fff7ed] dark:bg-black dark:border-b dark:border-[#334155] rounded-t-xl mb-1 text-black dark:text-white mt-50">
+    <div
+    data-aos="fade-down" 
+     className="flex justify-between items-center px-3 py-3 bg-[#fff7ed] dark:bg-black dark:border-b dark:border-[#334155] rounded-t-xl mb-1 text-black dark:text-white mt-50">
       <div className="flex flex-col">
         <div className="flex items-center gap-2.5">
           <Sparkles className="text-[#f973161] dark:text-[#fbbf24] w-[18px] h-[18px] md:w-6 md:h-6" />
@@ -199,9 +201,11 @@ const categoryId = mobileCategory?.isAll ? 'all' : (mobileCategory?.id || 'all')
 
         <div ref={scrollContainerRef} className="flex flex-nowrap overflow-x-auto overflow-y-hidden 
         scroll-smooth px-0.5 py-2 pb-1 w-full gap-1 md:gap-3 snap-mandatory [&::-webkit-scrollbar]:hidden [-ms-overflow-style:none] [scrollbar-width:none]">
-          {products.map((product) => (
+          {products.map((product, index) => (
             <div
               key={product.id}
+              data-aos="fade-right" 
+              data-aos-delay={index < 5 ? index * 100 : 0}
               className="flex-[0_0_calc((100%-17.6px)/2.0)] min-w-[calc((100%-17.6px)/2.0)] 
               sm:flex-[0_0_calc((100%-35px)/3.5)] sm:min-w-[calc((100%-35px)/3.5)] 
               md:flex-[0_0_calc((100%-54px)/4.5)] md:min-w-[calc((100%-54px)/4.5)] 

@@ -30,9 +30,12 @@ export default function RelatedProducts({ relatedProducts, leafCategoryId, loadi
 
       {/* ===== PRODUCTS GRID ===== */}
       <div className="grid grid-cols-2 gap-2 sm:gap-3 md:gap-4 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5">
-        {relatedProducts.map((p) => (
+        {relatedProducts.map((p, index) => (
           <div
             key={p.id}
+            /* 🔥 HAPA NDIPO AOS IMEWEKWA */
+            data-aos="fade-up"
+            data-aos-delay={index < 10 ? (index % 5) * 100 : 0}
             onClick={() => {
               window.scrollTo({ top: 0, behavior: 'smooth' });
               navigate(`/product/${p.id}`);

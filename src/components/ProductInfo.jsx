@@ -739,7 +739,7 @@ const storesWithProduct = useMemo(() => {
         />
 
 {/* Mobile Bottom Nav */}
-{isMobile && activeTab === 'info' && (
+{isMobile && (
   <div className="fixed bottom-0 left-0 right-0 bg-white dark:bg-black flex justify-around items-center px-2 pt-2 pb-5 border-t border-gray-200 dark:border-[#1f1f1f] shadow-[0_-2px_10px_rgba(0,0,0,0.05)] dark:shadow-[0_-2px_10px_rgba(0,0,0,0.6)] z-[1000] gap-2">
     <button onClick={handleWhatsAppOrder} disabled={!selectedVariationObj || loading} className="flex-1 flex flex-col items-center justify-center gap-1 py-2 px-1 rounded-xl text-[11px] font-semibold cursor-pointer bg-[#25D366] text-white active:scale-95 disabled:opacity-50 disabled:cursor-not-allowed">
       <MessageSquare size={20} />

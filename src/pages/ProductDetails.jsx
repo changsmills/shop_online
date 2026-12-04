@@ -363,25 +363,33 @@ useEffect(() => {
             </div>
 
             <div className="mb-5">
-              <div className="flex justify-between items-center mb-3">
-                <h4 className="text-sm font-bold text-gray-700 dark:text-gray-300">Bidhaa za Duka hili ({storeProducts.length})</h4>
-                <Link to={`/store/${product.store_id}`} className="text-sm text-brand-orange font-semibold hover:underline">Ona zote →</Link>
-              </div>
-              <div className="flex gap-3 overflow-x-auto pb-2 no-scrollbar">
-                {storeProducts.map(item => (
-                  <Link key={item.id} to={`/product/${item.id}`} className="flex-shrink-0 w-[100px] md:w-[120px] text-center"
-                    onClick={() => window.scrollTo({ top: 0, behavior: 'smooth' })}>
-                    <div className={`relative w-full aspect-square rounded-xl overflow-hidden border-2 ${item.id === id ? 'border-brand-orange' : 'border-gray-200 dark:border-gray-700'}`}>
-                      <img src={item.cover_image_url} alt={item.name} className="w-full h-full object-cover" />
-                      {item.id === id && (
-                        <div className="absolute bottom-1.5 left-1/2 -translate-x-1/2 bg-brand-orange text-white text-[8px] font-bold px-2 py-0.5 rounded whitespace-nowrap">INATAZAMWA</div>
-                      )}
-                    </div>
-                    <p className="text-[10px] md:text-xs text-gray-700 dark:text-gray-300 mt-1.5 font-medium truncate">{item.name}</p>
-                  </Link>
-                ))}
-              </div>
-            </div>
+  <div className="flex justify-between items-center mb-3">
+    <h4 className="text-sm font-bold text-gray-700 dark:text-gray-300">Bidhaa za Duka hili ({storeProducts.length})</h4>
+    <Link to={`/store/${product.store_id}`} className="text-sm text-brand-orange font-semibold hover:underline">Ona zote →</Link>
+  </div>
+  <div className="flex gap-3 overflow-x-auto pb-2 no-scrollbar">
+    {storeProducts.map((item, index) => (
+      <Link 
+        key={item.id} 
+        to={`/product/${item.id}`} 
+        className="flex-shrink-0 w-[100px] md:w-[120px] text-center"
+        onClick={() => window.scrollTo({ top: 0, behavior: 'smooth' })}
+        
+        /* 🔥 HAPA NDIPO AOS IMEWEKWA */
+        data-aos="fade-right"
+        data-aos-delay={index < 5 ? index * 100 : 0}
+      >
+        <div className={`relative w-full aspect-square rounded-xl overflow-hidden border-2 ${item.id === id ? 'border-brand-orange' : 'border-gray-200 dark:border-gray-700'}`}>
+          <img src={item.cover_image_url} alt={item.name} className="w-full h-full object-cover" />
+          {item.id === id && (
+            <div className="absolute bottom-1.5 left-1/2 -translate-x-1/2 bg-brand-orange text-white text-[8px] font-bold px-2 py-0.5 rounded whitespace-nowrap">INATAZAMWA</div>
+          )}
+        </div>
+        <p className="text-[10px] md:text-xs text-gray-700 dark:text-gray-300 mt-1.5 font-medium truncate">{item.name}</p>
+      </Link>
+    ))}
+  </div>
+</div>
 
             <div className="flex flex-col">
               <div className="mb-4">

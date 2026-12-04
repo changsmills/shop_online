@@ -271,155 +271,177 @@ useEffect(() => {
           {activeNav === 'categories' && <div className="absolute -bottom-3 left-0 right-0 h-[2px] bg-black dark:bg-white rounded-sm z-[999]" />}
 
           {activeMenu === 'categories' && createPortal(
+  <div
+    className="fixed top-[105px] left-0 right-0 h-[450px] z-[50] bg-[#f8f8f8] dark:bg-black shadow-[0_4px_20px_rgba(0,0,0,0.15)] border-t border-[#222222] dark:border-gray-800 animate-[fadeInDown_0.2s_ease] font-sans"
+    onMouseEnter={() => handleMouseEnter('categories')}
+    onMouseLeave={handleMouseLeave}
+  >
+    <div className="flex h-full w-full">
+      <aside className="w-[280px] flex-shrink-0 bg-transparent dark:bg-black border-r border-gray-200 dark:border-gray-800 py-4 overflow-y-auto [&::-webkit-scrollbar]:w-1 [&::-webkit-scrollbar-track]:bg-gray-100 [&::-webkit-scrollbar-thumb]:bg-gray-300 dark:[&::-webkit-scrollbar-track]:bg-gray-900 dark:[&::-webkit-scrollbar-thumb]:bg-gray-600">
+          {viewMode === 'products' ? (
+          categories.map((cat) => (
             <div
-              className="fixed top-[105px] left-0 right-0 h-[450px] z-[50] bg-[#f8f8f8] dark:bg-black shadow-[0_4px_20px_rgba(0,0,0,0.15)] border-t border-[#222222] dark:border-gray-800 animate-[fadeInDown_0.2s_ease] font-sans"
-              onMouseEnter={() => handleMouseEnter('categories')}
-              onMouseLeave={handleMouseLeave}
+              key={cat.id}
+              className={`flex justify-between items-center px-5 py-3 cursor-pointer transition-colors text-sm gap-2.5 ${
+                selectedParent?.id === cat.id
+                  ? 'bg-orange-50 dark:bg-orange-500/10 text-orange-500 border-r-[3px] border-orange-500'
+                  : 'text-black dark:text-gray-300 hover:bg-orange-50 dark:hover:bg-gray-800 hover:text-orange-500'
+              }`}
+              onMouseEnter={() => setSelectedParent(cat)}
             >
-              <div className="flex h-full w-full">
-                <aside className="w-[280px] flex-shrink-0 bg-transparent dark:bg-black border-r border-gray-200 dark:border-gray-800 py-4 overflow-y-auto [&::-webkit-scrollbar]:w-1 [&::-webkit-scrollbar-track]:bg-gray-100 [&::-webkit-scrollbar-thumb]:bg-gray-300 dark:[&::-webkit-scrollbar-track]:bg-gray-900 dark:[&::-webkit-scrollbar-thumb]:bg-gray-600">
-                    {viewMode === 'products' ? (
-                    categories.map((cat) => (
-                      <div
-                        key={cat.id}
-                        className={`flex justify-between items-center px-5 py-3 cursor-pointer transition-colors text-sm gap-2.5 ${
-                          selectedParent?.id === cat.id
-                            ? 'bg-orange-50 dark:bg-orange-500/10 text-orange-500 border-r-[3px] border-orange-500'
-                            : 'text-black dark:text-gray-300 hover:bg-orange-50 dark:hover:bg-gray-800 hover:text-orange-500'
-                        }`}
-                        onMouseEnter={() => setSelectedParent(cat)}
-                      >
-                        <div className="flex items-center gap-2.5">
-                          <DynamicIcon name={cat.icon_name} />
-                          <span className="font-medium">{getDisplayName(cat)}</span>
-                        </div>
-                        <LucideIcons.ChevronRight className={`w-4 h-4 ${selectedParent?.id === cat.id ? 'text-orange-500' : 'text-gray-400'}`} />
-                      </div>
-                    ))
-                  ) : (
-                    <>
-                      <div onClick={() => setViewMode('products')} className="flex items-center gap-2 px-5 py-4 cursor-pointer font-bold text-orange-500 border-b border-gray-200 dark:border-gray-700 hover:text-orange-600">
-                        <LucideIcons.ChevronLeft size={18} /> {t('back')}
-                      </div>
-                      {subCategories.map((sub) => (
-                        <div
-                          key={sub.id}
-                          onMouseEnter={() => setSelectedSubForLeaf(sub)}
-                          className={`px-5 py-3 cursor-pointer text-sm transition-colors ${
-                            selectedSubForLeaf?.id === sub.id
-                              ? 'bg-orange-50 dark:bg-orange-500/10 text-orange-500 border-r-[3px] border-orange-500'
-                              : 'text-black dark:text-gray-300 hover:bg-orange-50 dark:hover:bg-gray-800 hover:text-orange-500'
-                          }`}
-                        >
-                          <span className="font-medium">{getDisplayName(sub)}</span>
-                        </div>
-                      ))}
-                    </>
-                  )}
-                </aside>
+              <div className="flex items-center gap-2.5">
+                <DynamicIcon name={cat.icon_name} />
+                <span className="font-medium">{getDisplayName(cat)}</span>
+              </div>
+              <LucideIcons.ChevronRight className={`w-4 h-4 ${selectedParent?.id === cat.id ? 'text-orange-500' : 'text-gray-400'}`} />
+            </div>
+          ))
+        ) : (
+          <>
+            <div onClick={() => setViewMode('products')} className="flex items-center gap-2 px-5 py-4 cursor-pointer font-bold text-orange-500 border-b border-gray-200 dark:border-gray-700 hover:text-orange-600">
+              <LucideIcons.ChevronLeft size={18} /> {t('back')}
+            </div>
+            {subCategories.map((sub) => (
+              <div
+                key={sub.id}
+                onMouseEnter={() => setSelectedSubForLeaf(sub)}
+                className={`px-5 py-3 cursor-pointer text-sm transition-colors ${
+                  selectedSubForLeaf?.id === sub.id
+                    ? 'bg-orange-50 dark:bg-orange-500/10 text-orange-500 border-r-[3px] border-orange-500'
+                    : 'text-black dark:text-gray-300 hover:bg-orange-50 dark:hover:bg-gray-800 hover:text-orange-500'
+                }`}
+              >
+                <span className="font-medium">{getDisplayName(sub)}</span>
+              </div>
+            ))}
+          </>
+        )}
+      </aside>
 
-                <main className="flex-1 p-8 bg-transparent dark:bg-[#1e293b] overflow-y-auto [&::-webkit-scrollbar]:w-1 [&::-webkit-scrollbar-thumb]:bg-orange-500 [&::-webkit-scrollbar-thumb]:rounded-full">
-                  <div className="flex justify-between items-center mb-6 pb-3 border-b-2 border-gray-100 dark:border-gray-800">
-                    <h3 className="text-lg font-bold text-black dark:text-white">
-                      {viewMode === 'products' ? `Top Categories: ${getDisplayName(selectedParent)}` : getDisplayName(selectedSubForLeaf)}
-                    </h3>
-                    <button 
-                      onClick={() => { setActiveMenu(null); setActiveNav(null); }}
-                      className="w-9 h-9 flex items-center justify-center rounded-full border border-gray-200 dark:border-gray-700 text-gray-600 dark:text-gray-300 hover:bg-orange-500 hover:text-white hover:border-orange-500 transition-all active:scale-95"
-                    >
-                      <LucideIcons.X size={20} />
-                    </button>
+      <main className="flex-1 p-8 bg-transparent dark:bg-[#1e293b] overflow-y-auto [&::-webkit-scrollbar]:w-1 [&::-webkit-scrollbar-thumb]:bg-orange-500 [&::-webkit-scrollbar-thumb]:rounded-full">
+        <div className="flex justify-between items-center mb-6 pb-3 border-b-2 border-gray-100 dark:border-gray-800">
+          <h3 className="text-lg font-bold text-black dark:text-white">
+            {viewMode === 'products' ? `Top Categories: ${getDisplayName(selectedParent)}` : getDisplayName(selectedSubForLeaf)}
+          </h3>
+          <button 
+            onClick={() => { setActiveMenu(null); setActiveNav(null); }}
+            className="w-9 h-9 flex items-center justify-center rounded-full border border-gray-200 dark:border-gray-700 text-gray-600 dark:text-gray-300 hover:bg-orange-500 hover:text-white hover:border-orange-500 transition-all active:scale-95"
+          >
+            <LucideIcons.X size={20} />
+          </button>
+        </div>
+
+        <div className="grid grid-cols-[repeat(auto-fill,minmax(130px,1fr))] gap-1 mt-2">
+          {viewMode === 'products' ? (
+            loadingLeafs ? (
+              [...Array(8)].map((_, idx) => (
+                <div key={`skeleton-${idx}`} className="flex flex-col items-center animate-pulse">
+                  <div className="w-[90px] h-[90px] rounded-full bg-gray-200 dark:bg-gray-700 mb-2.5"></div>
+                  <div className="h-3 w-16 bg-gray-200 dark:bg-gray-700 rounded"></div>
+                </div>
+              ))
+            ) : featuredProducts.length > 0 ? (
+              <>
+                {featuredProducts.map((leaf) => (
+                  /* 🔥 BADILISHO: Link -> div na window.open */
+                  <div 
+                    onClick={() => {
+                      const leafId = leaf.leaf_category_id || leaf.id;
+                      window.open(`/category/${leafId}`, '_blank');
+                      setActiveMenu(null);
+                      setActiveNav(null);
+                    }} 
+                    key={leaf.id} 
+                    className="flex flex-col items-center group cursor-pointer"
+                  >
+                    <div className="w-[90px] h-[90px] rounded-full overflow-hidden border border-gray-200 dark:border-gray-700 bg-gray-50 dark:bg-gray-800 transition-all duration-300 group-hover:border-orange-500 group-hover:scale-105 group-hover:shadow-[0_5px_15px_rgba(255,106,0,0.15)]">
+                      <img src={leaf.cover_image_url || placeholderImg} alt={i18n.language === 'sw' ? (leaf.name_sw || leaf.name) : leaf.name} className="w-full h-full object-cover" onError={(e) => { e.target.src = placeholderImg; }} />
+                    </div>
+                    <p className="text-xs mt-2 text-gray-700 dark:text-gray-300 font-medium text-center group-hover:text-orange-500 transition-colors">
+                      {i18n.language === 'sw' ? (leaf.name_sw || leaf.name) : leaf.name}
+                    </p>
                   </div>
+                ))}
 
-                  <div className="grid grid-cols-[repeat(auto-fill,minmax(130px,1fr))] gap-1 mt-2">
-                    {viewMode === 'products' ? (
-                      loadingLeafs ? (
-                        [...Array(8)].map((_, idx) => (
-                          <div key={`skeleton-${idx}`} className="flex flex-col items-center animate-pulse">
-                            <div className="w-[90px] h-[90px] rounded-full bg-gray-200 dark:bg-gray-700 mb-2.5"></div>
-                            <div className="h-3 w-16 bg-gray-200 dark:bg-gray-700 rounded"></div>
-                          </div>
-                        ))
-                      ) : featuredProducts.length > 0 ? (
-                        <>
-                          {featuredProducts.map((leaf) => (
-                            <Link to={`/category/${leaf.leaf_category_id}`} key={leaf.id} className="flex flex-col items-center group">
-                              <div className="w-[90px] h-[90px] rounded-full overflow-hidden border border-gray-200 dark:border-gray-700 bg-gray-50 dark:bg-gray-800 transition-all duration-300 group-hover:border-orange-500 group-hover:scale-105 group-hover:shadow-[0_5px_15px_rgba(255,106,0,0.15)]">
-                                <img src={leaf.cover_image_url || placeholderImg} alt={i18n.language === 'sw' ? (leaf.name_sw || leaf.name) : leaf.name} className="w-full h-full object-cover" onError={(e) => { e.target.src = placeholderImg; }} />
-                              </div>
-                              <p className="text-xs mt-2 text-gray-700 dark:text-gray-300 font-medium text-center group-hover:text-orange-500 transition-colors">
-                                {i18n.language === 'sw' ? (leaf.name_sw || leaf.name) : leaf.name}
-                              </p>
-                            </Link>
-                          ))}
-
-                          {/* 🔥 WEKA HAPA: Infinite Scroll Loading Indicator */}
-                          {hasNextPage && (
-                            <div ref={loadMoreRef} className="col-span-full flex justify-center py-4">
-                              {isFetchingNextPage ? (
-                                <span className="text-sm text-orange-500">Loading more...</span>
-                              ) : (
-                                <span className="text-sm text-gray-400">Scroll to load more</span>
-                              )}
-                            </div>
-                          )}
-
-                           {parentId && (
-                          <div 
-                          onClick={() => {
-                            setViewMode('subcategories');
-                            if (subCategories && subCategories.length > 0 ) {
-                              setSelectedSubForLeaf(subCategories[0]);
-                            }else {
-                              setSelectedSubForLeaf(null)
-                            }
-                            }}
-                            className="flex flex-col items-center cursor-pointer group">
-                            <div className="w-[90px] h-[90px] rounded-full flex items-center justify-center border-2 border-dashed border-orange-500 bg-orange-50 dark:bg-orange-500/10 transition-all group-hover:scale-105 group-hover:bg-orange-100">
-                              <LucideIcons.Plus size={30} className="text-orange-500" />
-                            </div>
-                            <p className="text-xs mt-2 text-orange-500 font-bold">{t('see_all')}</p>
-                          </div>
-                          )}
-                        </>
-                      ) : (
-                        <div className="col-span-full flex flex-col items-center py-10">
-                          <span className="text-5xl mb-3">📦</span>
-                          <p className="text-base font-bold text-gray-700 dark:text-gray-300">No products available in this category</p>
-                        </div>
-                      )
+                {/* 🔥 WEKA HAPA: Infinite Scroll Loading Indicator */}
+                {hasNextPage && (
+                  <div ref={loadMoreRef} className="col-span-full flex justify-center py-4">
+                    {isFetchingNextPage ? (
+                      <span className="text-sm text-orange-500">Loading more...</span>
                     ) : (
-                      loadingLeafs ? (
-                        [...Array(8)].map((_, idx) => (
-                          <div key={`skeleton-sub-${idx}`} className="flex flex-col items-center animate-pulse">
-                            <div className="w-[90px] h-[90px] rounded-full bg-gray-200 dark:bg-gray-700 mb-2.5"></div>
-                            <div className="h-3 w-16 bg-gray-200 dark:bg-gray-700 rounded"></div>
-                          </div>
-                        ))
-                      ) : leafsForSub.length > 0 ? (
-                        leafsForSub.map((leaf) => (
-                          <Link to={`/category/${leaf.id}`} key={leaf.id} className="flex flex-col items-center group">
-                            <div className="w-[90px] h-[90px] rounded-full overflow-hidden border border-gray-200 dark:border-gray-700 bg-gray-50 dark:bg-gray-800 transition-all duration-300 group-hover:border-orange-500 group-hover:scale-105">
-                              <img src={leaf.cover_image_url || leaf.image_url || placeholderImg} alt={leaf.name} className="w-full h-full object-cover" onError={(e) => { e.target.src = placeholderImg; }} />
-                            </div>
-                            <p className="text-xs mt-2 text-gray-700 dark:text-gray-300 font-medium text-center group-hover:text-orange-500 transition-colors">
-                              {i18n.language === 'sw' ? (leaf.name_sw || leaf.name) : leaf.name}
-                            </p>
-                          </Link>
-                        ))
-                      ) : (
-                        <div className="col-span-full flex flex-col items-center py-10">
-                          <span className="text-5xl mb-3">📦</span>
-                          <p className="text-base font-bold text-gray-700 dark:text-gray-300">No products available in this Subcategory</p>
-                        </div>
-                      )
+                      <span className="text-sm text-gray-400">Scroll to load more</span>
                     )}
                   </div>
-                </main>
+                )}
+
+                {parentId && (
+                  <div 
+                    onClick={() => {
+                      setViewMode('subcategories');
+                      if (subCategories && subCategories.length > 0 ) {
+                        setSelectedSubForLeaf(subCategories[0]);
+                      }else {
+                        setSelectedSubForLeaf(null)
+                      }
+                    }}
+                    className="flex flex-col items-center cursor-pointer group"
+                  >
+                    <div className="w-[90px] h-[90px] rounded-full flex items-center justify-center border-2 border-dashed border-orange-500 bg-orange-50 dark:bg-orange-500/10 transition-all group-hover:scale-105 group-hover:bg-orange-100">
+                      <LucideIcons.Plus size={30} className="text-orange-500" />
+                    </div>
+                    <p className="text-xs mt-2 text-orange-500 font-bold">{t('see_all')}</p>
+                  </div>
+                )}
+              </>
+            ) : (
+              <div className="col-span-full flex flex-col items-center py-10">
+                <span className="text-5xl mb-3">📦</span>
+                <p className="text-base font-bold text-gray-700 dark:text-gray-300">No products available in this category</p>
               </div>
-            </div>,
-            document.body
+            )
+          ) : (
+            loadingLeafs ? (
+              [...Array(8)].map((_, idx) => (
+                <div key={`skeleton-sub-${idx}`} className="flex flex-col items-center animate-pulse">
+                  <div className="w-[90px] h-[90px] rounded-full bg-gray-200 dark:bg-gray-700 mb-2.5"></div>
+                  <div className="h-3 w-16 bg-gray-200 dark:bg-gray-700 rounded"></div>
+                </div>
+              ))
+            ) : leafsForSub.length > 0 ? (
+              leafsForSub.map((leaf) => (
+                /* 🔥 BADILISHO: Link -> div na window.open. Pia tumetumia leaf_category_id ili kuzuia 404 */
+                <div 
+                  onClick={() => {
+                    const leafId = leaf.leaf_category_id || leaf.id;
+                    window.open(`/category/${leafId}`, '_blank');
+                    setActiveMenu(null);
+                    setActiveNav(null);
+                  }} 
+                  key={leaf.id} 
+                  className="flex flex-col items-center group cursor-pointer"
+                >
+                  <div className="w-[90px] h-[90px] rounded-full overflow-hidden border border-gray-200 dark:border-gray-700 bg-gray-50 dark:bg-gray-800 transition-all duration-300 group-hover:border-orange-500 group-hover:scale-105">
+                    <img src={leaf.cover_image_url || leaf.image_url || placeholderImg} alt={leaf.name} className="w-full h-full object-cover" onError={(e) => { e.target.src = placeholderImg; }} />
+                  </div>
+                  <p className="text-xs mt-2 text-gray-700 dark:text-gray-300 font-medium text-center group-hover:text-orange-500 transition-colors">
+                    {i18n.language === 'sw' ? (leaf.name_sw || leaf.name) : leaf.name}
+                  </p>
+                </div>
+              ))
+            ) : (
+              <div className="col-span-full flex flex-col items-center py-10">
+                <span className="text-5xl mb-3">📦</span>
+                <p className="text-base font-bold text-gray-700 dark:text-gray-300">No products available in this Subcategory</p>
+              </div>
+            )
           )}
+        </div>
+      </main>
+    </div>
+  </div>,
+  document.body
+)}
+
         </div>
 
         {/* SKYFALL ADS */}

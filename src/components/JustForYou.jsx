@@ -181,47 +181,56 @@ const getCategoryName = () => {
       {renderHeader()}
 
 <div className="grid w-full box-border grid-cols-2 gap-1 px-0 md:grid-cols-4 md:gap-3.5 md:px-2 lg:grid-cols-5 lg:gap-4 lg:px-4 xl:gap-5">        
-        {filteredProducts.length > 0 ? (
-          filteredProducts.map((item) => (
-            <DashboardCard 
-              key={item.id}
-              image={item.cover_image_url || item.cover_image}
-              price={item.price}
-              originalPrice={item.original_price}
-              isMobile={isMobile}
-              moq={item.moq}
-              subtitle={item.store_address}
-              categoryName={
-                i18n.language === 'sw' 
-                  ? (item.leaf_category_name_sw || item.leaf_category_name || item.category_name) 
-                  : (item.leaf_category_name || item.category_name)
-              }
-              isTopDeal={true}
-              views={item.views}
-              onClick={() => handleCardClick(item)}
-            >
-              <p className="text-xs leading-[1.4] text-gray-500 dark:text-gray-400 mt-0.5 mb-0.5 line-clamp-3">
-                {item.description || "Hakuna maelezo"}
-              </p>
-            </DashboardCard>
-          ))
-        ) : (
-          <div className="bg-white dark:bg-[#1e293b] border border-gray-200 dark:border-[#334155] rounded-xl overflow-hidden w-full flex flex-col items-center justify-center p-4 md:p-5 box-border transition-all col-span-full min-h-[200px] md:min-h-[300px] text-black dark:text-white">
-            <div className="w-full h-[120px] md:h-[160px] bg-gray-100 dark:bg-[#0f172a] rounded-lg mb-4 animate-pulse"></div>
-            <div className="flex flex-col items-center gap-3 text-center">
-              <p className="text-xs md:text-sm font-semibold text-black dark:text-white m-0">
-                Hakuna bidhaa katika {mobileCategory?.name || 'kategoria hii'}.
-              </p>
-              <button 
-                className="flex items-center gap-2 bg-[#ff6a00] hover:bg-[#e55a00] text-white border-none px-4 py-1.5 md:px-5 md:py-2 rounded-[30px] text-xs md:text-sm font-semibold cursor-pointer transition-all hover:-translate-y-0.5 hover:shadow-md active:scale-95" 
-                onClick={() => refetch()} // 4. Tumia refetch kutoka useQuery
-              >
-                <RefreshCw size={14} /> Jaribu tena
-              </button>
-            </div>
-          </div>
-        )}
+  {filteredProducts.length > 0 ? (
+    // 🔥 Nimeongeza index hapa kwenye map
+    filteredProducts.map((item, index) => (
+      
+      // 🔥 Nimefunga DashboardCard ndani ya div hii yenye AOS
+      <div 
+        key={item.id} 
+        data-aos="fade-up" 
+        data-aos-delay={index < 10 ? index * 50 : 0} // Delay kwa bidhaa 10 za kwanza tu
+      >
+        <DashboardCard 
+          image={item.cover_image_url || item.cover_image}
+          price={item.price}
+          originalPrice={item.original_price}
+          isMobile={isMobile}
+          moq={item.moq}
+          subtitle={item.store_address}
+          categoryName={
+            i18n.language === 'sw' 
+              ? (item.leaf_category_name_sw || item.leaf_category_name || item.category_name) 
+              : (item.leaf_category_name || item.category_name)
+          }
+          isTopDeal={true}
+          views={item.views}
+          onClick={() => handleCardClick(item)}
+        >
+          <p className="text-xs leading-[1.4] text-gray-500 dark:text-gray-400 mt-0.5 mb-0.5 line-clamp-3">
+            {item.description || "Hakuna maelezo"}
+          </p>
+        </DashboardCard>
       </div>
+
+    ))
+  ) : (
+    <div className="bg-white dark:bg-[#1e293b] border border-gray-200 dark:border-[#334155] rounded-xl overflow-hidden w-full flex flex-col items-center justify-center p-4 md:p-5 box-border transition-all col-span-full min-h-[200px] md:min-h-[300px] text-black dark:text-white">
+      <div className="w-full h-[120px] md:h-[160px] bg-gray-100 dark:bg-[#0f172a] rounded-lg mb-4 animate-pulse"></div>
+      <div className="flex flex-col items-center gap-3 text-center">
+        <p className="text-xs md:text-sm font-semibold text-black dark:text-white m-0">
+          Hakuna bidhaa katika {mobileCategory?.name || 'kategoria hii'}.
+        </p>
+        <button 
+          className="flex items-center gap-2 bg-[#ff6a00] hover:bg-[#e55a00] text-white border-none px-4 py-1.5 md:px-5 md:py-2 rounded-[30px] text-xs md:text-sm font-semibold cursor-pointer transition-all hover:-translate-y-0.5 hover:shadow-md active:scale-95" 
+          onClick={() => refetch()}
+        >
+          <RefreshCw size={14} /> Jaribu tena
+        </button>
+      </div>
+    </div>
+  )}
+</div>
     </section>
   );
 }
