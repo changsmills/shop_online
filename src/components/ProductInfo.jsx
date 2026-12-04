@@ -1,10 +1,10 @@
 // src/components/ProductInfo.jsx
-import React, { useState, useMemo, useEffect } from 'react';
+import React, { useState, useMemo, useEffect, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { toast } from 'react-hot-toast';
 import api from '../axiosConfig';
 import ProductSelectionDrawer from '../pages/ProductSelectionDrawer';
-import { MessageSquare, Star, ChevronRight, ShoppingCart, Zap, ThumbsUp, CheckCircle } from 'lucide-react';
+import { MessageSquare, Star, ChevronRight, ShoppingCart, Zap, ThumbsUp, CheckCircle, Search, Store, Send, HelpCircle } from 'lucide-react';
 import { useCart } from '../context/CartContext';
 import { useQuery } from '@tanstack/react-query';
 
@@ -52,6 +52,7 @@ const ProductInfo = ({ product, storeProducts = [], onRate, isMobile = false }) 
   const [activeColor, setActiveColor] = useState(null);
   const [activeSize, setActiveSize] = useState(null);
   const [isSelectionOpen, setIsSelectionOpen] = useState(false);
+  const assistantSectionRef = useRef(null);
 
   // ==========================================
   // STATES ZA REVIEWS (Maoni)
@@ -61,6 +62,16 @@ const ProductInfo = ({ product, storeProducts = [], onRate, isMobile = false }) 
   const [reviewHover, setReviewHover] = useState(0);
   const [reviewComment, setReviewComment] = useState("");
   const [submittingReview, setSubmittingReview] = useState(false);
+
+  // TABS
+const [activeTab, setActiveTab] = useState('info'); // 'info' | 'assistant'
+
+// MSAIDIZI WA MANUNUZI
+const [askInput, setAskInput] = useState("");
+const [askMessages, setAskMessages] = useState([]);
+const [asking, setAsking] = useState(false);
+const [requestForm, setRequestForm] = useState({ name: "", phone: "", note: "" });
+const [showRequestForm, setShowRequestForm] = useState(false);
   
   // Mock Reviews (Badilisha hizi baadaye kwa data kutoka API)
   const mockReviews = [
@@ -135,6 +146,8 @@ const ProductInfo = ({ product, storeProducts = [], onRate, isMobile = false }) 
     setSelectedVariationObj(null);
     setActiveColor(null);
     setActiveSize(null);
+    setActiveTab('info');
+    setAskMessages([]);
   }, [product?.id]);
 
 
@@ -144,6 +157,21 @@ const ProductInfo = ({ product, storeProducts = [], onRate, isMobile = false }) 
       try { return JSON.parse(data); } catch (e) { return fallback; }
     }
     return data;
+  };
+
+    // 🔥 Function ya kubonyeza kitufe cha "Uliza" kwenye Mobile
+  const handleAskMobileClick = () => {
+    setActiveTab('assistant'); // Badilisha tab kwanza
+    
+    // Subiri kidogo (milliseconds 100) ili React ikamilishe kubadilisha tab na ku-render buttons
+    setTimeout(() => {
+      if (assistantSectionRef.current) {
+        assistantSectionRef.current.scrollIntoView({ 
+          behavior: 'smooth', 
+          block: 'start' // Inavuta hadi sehemu ya juu ya hiyo div
+        });
+      }
+    }, 100);
   };
 
   const wholesaleTiers = useMemo(() => parseJsonData(product?.price_tiers || product?.wholesale_tiers, []), [product]);
@@ -599,6 +627,71 @@ const ProductInfo = ({ product, storeProducts = [], onRate, isMobile = false }) 
 
     return { avg: (sum / total).toFixed(1), counts, percentages, total };
   }, [reviewsData]);
+  // ==========================================
+// HANDLERS ZA MSAIDIZI WA MANUNUZI
+// ==========================================
+const handleAsk = async () => {
+  if (!askInput.trim()) return;
+  const q = askInput.trim();
+  setAskMessages(prev => [...prev, { role: 'user', text: q }]);
+  setAskInput("");
+  setAsking(true);
+
+  // TODO: Badilisha hii na API yako ya "ask" baadaye
+  setTimeout(() => {
+    let reply = `Asante kwa swali lako kuhusu "${product?.name || 'bidhaa'}". `;
+    const lower = q.toLowerCase();
+
+    if (lower.includes('bei') || lower.includes('price')) {
+      reply += `Bei ya sasa ni TSH ${formatPrice(currentUnitPrice)}. `;
+    }
+    if (lower.includes('stock') || lower.includes('stoo') || lower.includes('zipo')) {
+      reply += currentStock > 0 ? `Zipo ${currentStock} kwa sasa. ` : `Kwa sasa bidhaa hii haipo stock. `;
+    }
+    if (lower.includes('rangi') || lower.includes('color')) {
+      const colors = Object.keys(variationsByColor);
+      reply += colors.length > 0 ? `Rangi zilizopo: ${colors.join(', ')}. ` : '';
+    }
+    if (lower.includes('duka') || lower.includes('store') || lower.includes('wapi')) {
+      reply += `Unaweza kuona maduka yenye bidhaa hii kwenye sehemu ya "Maduka" hapa chini. `;
+    }
+    reply += `Kama unahitaji zaidi, unaweza kuomba bidhaa au kuwasiliana na muuzaji moja kwa moja.`;
+
+    setAskMessages(prev => [...prev, { role: 'assistant', text: reply }]);
+    setAsking(false);
+  }, 700);
+};
+
+const handleRequestSubmit = (e) => {
+  e.preventDefault();
+  if (!requestForm.name.trim() || !requestForm.phone.trim()) {
+    toast.error("Tafadhali jaza jina na namba ya simu.");
+    return;
+  }
+  toast.success("Ombi lako limepokelewa! Tutawasiliana nawe hivi karibuni.");
+  setRequestForm({ name: "", phone: "", note: "" });
+  setShowRequestForm(false);
+};
+
+const handleReserve = () => {
+  if (!selectedVariationObj) {
+    toast.error("Tafadhali chagua rangi/ukubwa kwanza.");
+    return;
+  }
+  toast.success("Bidhaa imereserved! Nenda dukani kuichukua ndani ya masaa 24.");
+};
+
+const storesWithProduct = useMemo(() => {
+  const list = [];
+  if (product?.stores) list.push(product.stores);
+  if (Array.isArray(storeProducts)) {
+    storeProducts.forEach(sp => {
+      const s = sp?.store || sp?.stores;
+      if (s && !list.find(x => x.id === s.id)) list.push(s);
+    });
+  }
+  return list;
+}, [product, storeProducts]);
 
   return (
     <>
@@ -611,6 +704,7 @@ const ProductInfo = ({ product, storeProducts = [], onRate, isMobile = false }) 
         .custom-scrollbar::-webkit-scrollbar-track { background: transparent; }
         .custom-scrollbar::-webkit-scrollbar-thumb { background-color: #cbd5e1; border-radius: 10px; }
         .dark .custom-scrollbar::-webkit-scrollbar-thumb { background-color: #334155; }
+        .tab-btn { transition: all 0.2s ease; }
       `}</style>
 
            {/* 
@@ -644,33 +738,61 @@ const ProductInfo = ({ product, storeProducts = [], onRate, isMobile = false }) 
           isLoading={loading}
         />
 
-        {/* Mobile Bottom Nav (Haibadiliki) */}
-        {isMobile && (
-          <div className="fixed bottom-0 left-0 right-0 bg-white dark:bg-black flex justify-around items-center px-2 pt-2 pb-5 border-t border-gray-200 dark:border-[#1f1f1f] shadow-[0_-2px_10px_rgba(0,0,0,0.05)] dark:shadow-[0_-2px_10px_rgba(0,0,0,0.6)] z-[1000] gap-2">
-            <button onClick={handleWhatsAppOrder} disabled={!selectedVariationObj || loading} className="flex-1 flex flex-col items-center justify-center gap-1 py-2 px-1 rounded-xl text-[11px] font-semibold cursor-pointer bg-[#25D366] text-white active:scale-95 disabled:opacity-50 disabled:cursor-not-allowed">
-              <MessageSquare size={20} />
-              <span>WhatsApp</span>
-            </button>
-            <button onClick={() => handleOpenDrawer('order')} disabled={!selectedVariationObj || currentStock === 0 || loading} className="flex-1 flex flex-col items-center justify-center gap-1 py-2 px-1 rounded-xl text-[11px] font-semibold cursor-pointer bg-[#ff4e00] dark:bg-[#ff6a00] text-white active:scale-95 disabled:opacity-50 disabled:cursor-not-allowed">
-              <Zap size={20} />
-              <span>Order Now</span>
-            </button>
-            <button onClick={() => handleOpenDrawer('cart')} disabled={!selectedVariationObj || currentStock === 0 || loading} className="flex-1 flex flex-col items-center justify-center gap-1 py-2 px-1 rounded-xl text-[11px] font-semibold cursor-pointer bg-white dark:bg-[#0a0a0a] text-[#ff4e00] dark:text-[#ff6a00] border border-[#ff4e00] dark:border-[#ff6a00] active:scale-95 disabled:opacity-50 disabled:cursor-not-allowed">
-              <ShoppingCart size={20} />
-              <span>Cart</span>
-            </button>
-            <button onClick={handleChatWithSeller} className="flex-1 flex flex-col items-center justify-center gap-1 py-2 px-1 rounded-xl text-[11px] font-semibold cursor-pointer bg-[#f3f4f6] dark:bg-[#0a0a0a] text-[#374151] dark:text-white border border-transparent dark:border-[#1f1f1f] active:scale-95">
-              <MessageSquare size={20} />
-              <span>Chat</span>
-            </button>
-          </div>
-        )}
+{/* Mobile Bottom Nav */}
+{isMobile && activeTab === 'info' && (
+  <div className="fixed bottom-0 left-0 right-0 bg-white dark:bg-black flex justify-around items-center px-2 pt-2 pb-5 border-t border-gray-200 dark:border-[#1f1f1f] shadow-[0_-2px_10px_rgba(0,0,0,0.05)] dark:shadow-[0_-2px_10px_rgba(0,0,0,0.6)] z-[1000] gap-2">
+    <button onClick={handleWhatsAppOrder} disabled={!selectedVariationObj || loading} className="flex-1 flex flex-col items-center justify-center gap-1 py-2 px-1 rounded-xl text-[11px] font-semibold cursor-pointer bg-[#25D366] text-white active:scale-95 disabled:opacity-50 disabled:cursor-not-allowed">
+      <MessageSquare size={20} />
+      <span>WhatsApp</span>
+    </button>
+    <button onClick={() => handleOpenDrawer('order')} disabled={!selectedVariationObj || currentStock === 0 || loading} className="flex-1 flex flex-col items-center justify-center gap-1 py-2 px-1 rounded-xl text-[11px] font-semibold cursor-pointer bg-[#ff4e00] dark:bg-[#ff6a00] text-white active:scale-95 disabled:opacity-50 disabled:cursor-not-allowed">
+      <Zap size={20} />
+      <span>Order Now</span>
+    </button>
+    <button onClick={() => handleOpenDrawer('cart')} disabled={!selectedVariationObj || currentStock === 0 || loading} className="flex-1 flex flex-col items-center justify-center gap-1 py-2 px-1 rounded-xl text-[11px] font-semibold cursor-pointer bg-white dark:bg-[#0a0a0a] text-[#ff4e00] dark:text-[#ff6a00] border border-[#ff4e00] dark:border-[#ff6a00] active:scale-95 disabled:opacity-50 disabled:cursor-not-allowed">
+      <ShoppingCart size={20} />
+      <span>Cart</span>
+    </button>
+    <button onClick={handleAskMobileClick} className="flex-1 flex flex-col items-center justify-center gap-1 py-2 px-1 rounded-xl text-[11px] font-semibold cursor-pointer bg-[#f3f4f6] dark:bg-[#0a0a0a] text-[#374151] dark:text-white border border-transparent dark:border-[#1f1f1f] active:scale-95">
+  <HelpCircle size={20} />
+  <span>Ask</span>
+</button>
+  </div>
+)}
 
                  {/* 
           🔥 HAPA: Content Area. Tumeongeza overflow-y-auto na flex-1 
           ili ichukue nafasi yote iliyobaki juu ya buttons za Desktop na iscroll.
         */}
         <div className="flex flex-col gap-3 p-2 w-full box-border overflow-y-auto flex-1 custom-scrollbar">
+
+          {/* ===== TABS ===== */}
+<div className="bg-white dark:bg-[#0a0a0a] rounded-xl p-1.5 shadow-sm border border-[#f0f0f0] dark:border-[#1f1f1f] flex gap-1 sticky top-0 z-20">
+  <button
+    onClick={() => setActiveTab('info')}
+    className={`flex-1 py-2 px-2 rounded-lg text-[12px] md:text-[13px] font-bold tab-btn ${
+      activeTab === 'info'
+        ? 'bg-[#ff4e00] dark:bg-[#ff6a00] text-white'
+        : 'bg-transparent text-gray-600 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-[#1f1f1f]'
+    }`}
+  >
+    Product info
+  </button>
+  <button
+    onClick={() => setActiveTab('assistant')}
+    className={`flex-1 py-2 px-2 rounded-lg text-[12px] md:text-[13px] font-bold tab-btn flex items-center justify-center gap-1 ${
+      activeTab === 'assistant'
+        ? 'bg-[#ff4e00] dark:bg-[#ff6a00] text-white'
+        : 'bg-transparent text-gray-600 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-[#1f1f1f]'
+    }`}
+  >
+    <HelpCircle size={14} />
+    Assistance Agent
+  </button>
+</div>
+
+        {activeTab === 'info' && (
+           <>
           
           {/* ===== RATING SUMMARY (Juu - Jina la Bidhaa Pekee) ===== */}
            <div className="bg-white dark:bg-[#0a0a0a] rounded-xl p-2 md:p-3 shadow-sm border border-[#f0f0f0] dark:border-[#1f1f1f] flex flex-col h-auto mb-2">
@@ -916,28 +1038,129 @@ const ProductInfo = ({ product, storeProducts = [], onRate, isMobile = false }) 
               Load More Reviews
             </button>
           </div>
+           </>
+          )}
+
+
+{/* ===== TAB 2: SHOPPING ASSISTANT ===== */}
+{activeTab === 'assistant' && (
+   <div ref={assistantSectionRef} className="flex flex-col gap-3 pt-2">
+    {/* WhatsApp Direct */}
+    <div className="bg-white dark:bg-[#0a0a0a] rounded-xl p-3 shadow-sm border border-[#f0f0f0] dark:border-[#1f1f1f]">
+      <h3 className="text-[14px] font-bold mb-2 flex items-center gap-1">
+        <MessageSquare size={16} /> Ask anything about this product
+      </h3>
+      <p className="text-[12px] text-gray-500 mb-3">
+        Contact the seller directly on WhatsApp. Send photos, request a live video call, or ask about colors, sizes, price and stock — we'll reply instantly.
+      </p>
+
+      <div className="flex flex-col gap-2">
+        {/* WhatsApp - Ask with product message */}
+        <a
+          href={`https://wa.me/${(product?.stores?.phone_number || product?.stores?.phone || product?.stores?.whatsapp || '').replace(/\D/g, '').replace(/^0/, '255')}?text=${encodeURIComponent(
+            `Hello, I found you on Skyfall. I need help with this product:\n\n*${product?.name || 'Product'}*\nPrice: TSH ${formatPrice(currentUnitPrice)}\nColor: ${selectedColor || 'N/A'}\nSize: ${selectedSize || 'N/A'}\nStock: ${currentStock > 0 ? currentStock + ' available' : 'Out of stock'}\n\nPlease assist me.`
+          )}`}
+          target="_blank"
+          rel="noopener noreferrer"
+          className="flex items-center justify-center gap-2 bg-[#25D366] text-white py-2.5 rounded-lg text-[13px] font-semibold"
+        >
+          <MessageSquare size={16} /> Ask on WhatsApp
+        </a>
+
+        {/* WhatsApp - Send photos / video call */}
+        <a
+          href={`https://wa.me/${(product?.stores?.phone_number || product?.stores?.phone || product?.stores?.whatsapp || '').replace(/\D/g, '').replace(/^0/, '255')}?text=${encodeURIComponent(
+            `Hello, I found you on Skyfall. I'd like to talk about *${product?.name || 'this product'}*. Please show me a live video call or send more photos of this product.`
+          )}`}
+          target="_blank"
+          rel="noopener noreferrer"
+          className="flex items-center justify-center gap-2 bg-[#128C7E] text-white py-2.5 rounded-lg text-[13px] font-semibold"
+        >
+          <Zap size={16} /> Video Call / Photos
+        </a>
+
+        {/* WhatsApp - Ask for other variations */}
+        <a
+          href={`https://wa.me/${(product?.stores?.phone_number || product?.stores?.phone || product?.stores?.whatsapp || '').replace(/\D/g, '').replace(/^0/, '255')}?text=${encodeURIComponent(
+            `Hello, I found you on Skyfall. I'm interested in *${product?.name || 'this product'}* but I'd like to know if you have other variations (different colors, sizes, or specs). Please assist.`
+          )}`}
+          target="_blank"
+          rel="noopener noreferrer"
+          className="flex items-center justify-center gap-2 bg-[#075E54] text-white py-2.5 rounded-lg text-[13px] font-semibold"
+        >
+          <HelpCircle size={16} /> Ask for Other Variations
+        </a>
+      </div>
+
+      {(!product?.stores?.phone_number && !product?.stores?.phone && !product?.stores?.whatsapp) && (
+        <p className="text-[11px] text-red-500 mt-2">
+          WhatsApp number is not available for this seller.
+        </p>
+      )}
+    </div>
+
+    {/* Request product (Omba bidhaa isiyopo) */}
+    <div className="bg-white dark:bg-[#0a0a0a] rounded-xl p-3 shadow-sm border border-[#f0f0f0] dark:border-[#1f1f1f]">
+      <div className="flex items-center justify-between mb-2">
+        <h3 className="text-[14px] font-bold flex items-center gap-1">
+          <Search size={16} /> Can't find what you want?
+        </h3>
+        <button onClick={() => setShowRequestForm(!showRequestForm)} className="text-[12px] text-[#ff4e00] font-semibold">
+          {showRequestForm ? 'Close' : 'Request'}
+        </button>
+      </div>
+      {showRequestForm && (
+        <form onSubmit={handleRequestSubmit} className="flex flex-col gap-2">
+          <input
+            value={requestForm.name}
+            onChange={(e) => setRequestForm({ ...requestForm, name: e.target.value })}
+            placeholder="Your name"
+            className="p-2 rounded-lg border border-gray-200 dark:border-gray-700 bg-white dark:bg-black text-[12px] outline-none focus:border-[#ff4e00]"
+          />
+          <input
+            value={requestForm.phone}
+            onChange={(e) => setRequestForm({ ...requestForm, phone: e.target.value })}
+            placeholder="Phone number"
+            className="p-2 rounded-lg border border-gray-200 dark:border-gray-700 bg-white dark:bg-black text-[12px] outline-none focus:border-[#ff4e00]"
+          />
+          <textarea
+            value={requestForm.note}
+            onChange={(e) => setRequestForm({ ...requestForm, note: e.target.value })}
+            placeholder="Describe what you want (color, specs, etc.)"
+            rows="2"
+            className="p-2 rounded-lg border border-gray-200 dark:border-gray-700 bg-white dark:bg-black text-[12px] outline-none focus:border-[#ff4e00] resize-none"
+          />
+          <button type="submit" className="bg-[#ff4e00] text-white py-2 rounded-lg text-[13px] font-semibold">
+            Submit Request
+          </button>
+        </form>
+      )}
+    </div>
+  </div>
+)}
+
         </div>
 
-        {/* 
-          🔥 HAPA: Desktop Buttons. Tumeyatoa nje ya div ya content (inayoscroll).
-          Sasa yatakaa chini kabisa ya container, bila kuscroll.
-        */}
-        <div className="hidden md:block p-3 bg-white dark:bg-[#0a0a0a] border-t border-[#f0f0f0] dark:border-[#1f1f1f] shrink-0 z-50">
-          <button onClick={handleWhatsAppOrder} disabled={!selectedVariationObj || loading} className="bg-[#25D366] text-white flex items-center justify-center gap-2 font-semibold p-3 rounded-[10px] border-none w-full mb-2.5 cursor-pointer transition-all hover:bg-[#1da851] disabled:opacity-60 disabled:cursor-not-allowed">
-            <MessageSquare size={18} /> Order via WhatsApp
-          </button>
-          <div className="flex gap-2 w-full">
-            <button onClick={() => handleOpenDrawer('order')} disabled={!selectedVariationObj || currentStock === 0 || loading} className="bg-[#ff4e00] dark:bg-[#ff6a00] text-white border-none p-2.5 rounded-[10px] font-bold flex-[2] flex items-center justify-center gap-1.5 cursor-pointer transition-all hover:bg-[#e04400] dark:hover:bg-[#e55a00] disabled:opacity-60 disabled:cursor-not-allowed max-sm:text-[12px]">
-              <Zap size={16} /> Order Now
-            </button>
-            <button onClick={() => handleOpenDrawer('cart')} disabled={!selectedVariationObj || currentStock === 0 || loading} className="bg-white dark:bg-[#0a0a0a] text-[#ff4e00] dark:text-[#ff6a00] border border-[#ff4e00] dark:border-[#ff6a00] p-2.5 rounded-[10px] font-bold flex-[2] flex items-center justify-center gap-1.5 cursor-pointer transition-all hover:bg-[#fff4f0] dark:hover:bg-[#1f1000] disabled:opacity-60 disabled:cursor-not-allowed max-sm:text-[12px]">
-              <ShoppingCart size={16} /> Add to Cart
-            </button>
-            <button onClick={handleChatWithSeller} className="w-[45px] flex justify-center items-center border border-[#e5e7eb] dark:border-[#1f1f1f] rounded-[10px] bg-[#f9fafb] dark:bg-[#0a0a0a] cursor-pointer transition-all hover:bg-[#f3f4f6] dark:hover:bg-[#1f1f1f]">
-              <MessageSquare size={18} color="currentColor" className="text-[#374151] dark:text-white" />
-            </button>
-          </div>
-        </div>
+       {/* Desktop Buttons - Zinaonekana tu kwenye tab ya Product Info */}
+{activeTab === 'info' && (
+  <div className="hidden md:block p-3 bg-white dark:bg-[#0a0a0a] border-t border-[#f0f0f0] dark:border-[#1f1f1f] shrink-0 z-50">
+    <button onClick={handleWhatsAppOrder} disabled={!selectedVariationObj || loading} className="bg-[#25D366] text-white flex items-center justify-center gap-2 font-semibold p-3 rounded-[10px] border-none w-full mb-2.5 cursor-pointer transition-all hover:bg-[#1da851] disabled:opacity-60 disabled:cursor-not-allowed">
+      <MessageSquare size={18} /> Order via WhatsApp
+    </button>
+    <div className="flex gap-2 w-full">
+      <button onClick={() => handleOpenDrawer('order')} disabled={!selectedVariationObj || currentStock === 0 || loading} className="bg-[#ff4e00] dark:bg-[#ff6a00] text-white border-none p-2.5 rounded-[10px] font-bold flex-[2] flex items-center justify-center gap-1.5 cursor-pointer transition-all hover:bg-[#e04400] dark:hover:bg-[#e55a00] disabled:opacity-60 disabled:cursor-not-allowed max-sm:text-[12px]">
+        <Zap size={16} /> Order Now
+      </button>
+      <button onClick={() => handleOpenDrawer('cart')} disabled={!selectedVariationObj || currentStock === 0 || loading} className="bg-white dark:bg-[#0a0a0a] text-[#ff4e00] dark:text-[#ff6a00] border border-[#ff4e00] dark:border-[#ff6a00] p-2.5 rounded-[10px] font-bold flex-[2] flex items-center justify-center gap-1.5 cursor-pointer transition-all hover:bg-[#fff4f0] dark:hover:bg-[#1f1000] disabled:opacity-60 disabled:cursor-not-allowed max-sm:text-[12px]">
+        <ShoppingCart size={16} /> Add to Cart
+      </button>
+      <button onClick={() => setActiveTab('assistant')} className="flex-1 flex flex-col items-center justify-center gap-1 py-2 px-1 rounded-xl text-[11px] font-semibold cursor-pointer bg-[#f3f4f6] dark:bg-[#0a0a0a] text-[#374151] dark:text-white border border-transparent dark:border-[#1f1f1f] active:scale-95">
+      <HelpCircle size={20} />
+      <span>Ask</span>
+    </button>
+    </div>
+  </div>
+)}
 
       </div>
     </>

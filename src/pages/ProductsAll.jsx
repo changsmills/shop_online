@@ -291,7 +291,7 @@ export default function ProductsAll() {
   }
 
   return (
-    <div className="min-h-screen w-full bg-[#f8f8f8] dark:bg-[#1e293b] text-black dark:text-[#e2e8f0] overflow-x-hidden transition-colors duration-300 font-sans">
+    <div className="min-h-screen w-full bg-[#f8f8f8] dark:bg-black text-black dark:text-[#e2e8f0] overflow-x-hidden transition-colors duration-300 font-sans">
       
       {/* ========== BANNER ========== */}
       <div className="relative overflow-hidden text-gray-900 dark:text-white text-center py-8 md:py-12 px-4 md:px-5">
@@ -332,17 +332,12 @@ export default function ProductsAll() {
       />
 
             {/* ========== CATEGORY TABS ========== */}
-      <div className="sticky top-[60px] md:top-0 z-[100] bg-white dark:bg-[#1e293b] border-b border-gray-200 dark:border-gray-700 flex items-center w-full h-[54px] md:h-[64px] overflow-hidden px-2 md:px-4 shadow-sm mb-2">              
-        <button 
-          className="hidden md:flex absolute z-20 w-8 h-8 bg-white dark:bg-[#1e293b] border border-gray-300 dark:border-gray-600 rounded-full items-center justify-center shadow-md top-1/2 -translate-y-1/2 left-2 text-gray-700 dark:text-gray-200 hover:bg-gray-100 dark:hover:bg-gray-700 transition-colors" 
-          onClick={() => scroll("left")}
-        >
-          <ChevronLeft size={20} />
-        </button>
+        <div className="sticky top-[60px] md:top-0 z-[100] bg-white dark:bg-black border-b border-gray-200 dark:border-gray-700 flex items-center w-full h-[54px] md:h-[64px] overflow-hidden px-2 md:px-4 shadow-sm mb-2">
+          
         
         {/* 🔥 Tumeongeza ref={categoryTabsRef} hapa */}
         <div 
-          className="flex flex-row overflow-x-auto scroll-smooth whitespace-nowrap w-full px-1 md:px-12 pr-12 gap-2 md:gap-3 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden" 
+          className="flex flex-row overflow-x-auto scroll-smooth whitespace-nowrap w-full px-1 md:px-1 pr-12 gap-2 md:gap-3 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden" 
           ref={categoryTabsRef}
         >
           {loadingCategories ? (
@@ -370,20 +365,13 @@ export default function ProductsAll() {
           )}
         </div>
 
-        {/* 🔥 KITUFE KIPYA CHA DIALOG (Kulia) */}
         <button 
-          onClick={() => setIsDialogOpen(true)}
-          className="absolute right-2 md:right-4 z-20 w-8 h-8 flex items-center justify-center bg-white dark:bg-[#1e293b] rounded-full border border-gray-300 dark:border-gray-600 shadow-sm text-gray-600 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-800 transition-colors"
+      onClick={() => setIsDialogOpen(true)}
+      className="absolute right-2 md:right-4 z-20 w-8 h-8 flex md:hidden items-center justify-center bg-white dark:bg-black rounded-full border border-gray-300 dark:border-gray-600 shadow-sm text-gray-600 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-800 transition-colors"
         >
-          <ChevronDown size={18} strokeWidth={2.5} />
-        </button>
+      <ChevronDown size={18} strokeWidth={2.5} />
+      </button>
         
-        <button 
-          className="hidden md:flex absolute z-20 w-8 h-8 bg-white dark:bg-[#1e293b] border border-gray-300 dark:border-gray-600 rounded-full items-center justify-center shadow-md top-1/2 -translate-y-1/2 right-12 text-gray-700 dark:text-gray-200 hover:bg-gray-100 dark:hover:bg-gray-700 transition-colors" 
-          onClick={() => scroll("right")}
-        >
-          <ChevronRight size={20} />
-        </button>
       </div>
 
       {/* 🔥 DIALOG YA ALL CATEGORIES (Iliyohamishwa kutoka MobileSlider) */}

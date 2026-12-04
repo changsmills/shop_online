@@ -275,7 +275,7 @@ useEffect(() => {
   // 7. RENDER (Muonekano wako ule ule)
   // =======================================================
   return (
-    <div className="min-h-screen bg-gray-50 dark:bg-[#1a1a2e] pt-0 pb-10 font-sans">
+    <div className="min-h-screen bg-gray-50 dark:bg-black pt-0 pb-10 font-sans">
       <Header />
       
             <div className="lg:px-4 mx-auto px-1 mt-4 md:mt-4">

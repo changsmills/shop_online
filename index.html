@@ -84,9 +84,9 @@
       }
 
       body {
-        background: #ffffff;
-        color: #0f172a;
-      }
+        background: black;
+        color: #f1f5f9;
+         }
 
       @media (prefers-color-scheme: dark) {
         body {
@@ -101,21 +101,7 @@
         object-fit: cover;
       }
 
-      #root:empty::before {
-        content: '';
-        display: block;
-        width: 36px;
-        height: 36px;
-        margin: 40vh auto 0;
-        border: 3px solid rgba(255, 106, 0, 0.2);
-        border-top-color: #ff6a00;
-        border-radius: 50%;
-        animation: bootspin 0.8s linear infinite;
-      }
 
-      @keyframes bootspin {
-        to { transform: rotate(360deg); }
-      }
     </style>
   </head>
 
