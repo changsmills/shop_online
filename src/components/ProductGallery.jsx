@@ -268,8 +268,6 @@ const ProductGallery = React.memo(({ product }) => {
         {/* Full List View */}
         {/* 🔥 AOS IMEWEKWA HAPA KWENYE CONTAINER YA PICHA ZOTE ZA CHINI */}
         <div 
-          data-aos="fade-up"
-          data-aos-delay="200"
           className="flex flex-wrap justify-center w-full bg-white dark:bg-black mt-5 px-4 md:px-8 custom-scrollbar-hide"
         >
           {mediaList.map((item, idx) => (
@@ -468,12 +466,13 @@ const ProductGallery = React.memo(({ product }) => {
 
         {/* 🔥 AOS IMEWEKWA HAPA KWENYE ORODHA YA PICHA ZA CHINI (MOBILE) */}
         <div 
-          data-aos="fade-up"
-          data-aos-delay="200"
           className="mt-5 flex flex-col gap-0 w-full p-0"
         >
           {mediaList.map((item, idx) => (
-            <div key={idx} className="w-full bg-black relative overflow-hidden m-0 p-0 flex items-center justify-center">
+            <div key={idx} 
+            data-aos="fade-up"
+            data-aos-delay={idx < 6 ? idx * 100 : 0} 
+            className="w-full bg-black relative overflow-hidden m-0 p-0 flex items-center justify-center">
               {item.type === 'video' ? (
                 <video 
                   src={item.url} 

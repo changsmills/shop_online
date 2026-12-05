@@ -175,7 +175,7 @@ const getCategoryName = () => {
 
   return (
     <section className="relative w-full bg-white dark:bg-black mb-8 border-y border-[#e5e7eb] 
-    dark:border-[#334155] box-border overflow-x-hidden pt-4 mt-0 p-0.5
+     dark:border-[#334155] box-border overflow-hidden pt-4 mt-0 p-0.5
      pb-[55px] rounded-lg my-0.5 md:p-4 md:px-0 md:rounded-2xl md:my-2.5">
 
       {renderHeader()}
