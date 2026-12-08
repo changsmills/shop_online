@@ -5,9 +5,9 @@ import {
   LayoutDashboard, MessageSquare, ClipboardList, 
   Settings, BarChart3, Bell, Search, Send, Menu, 
   ChevronLeft, Home, ShoppingCart, User,
-  Plus, Megaphone, Loader2, Image as ImageIcon 
+  Plus, Megaphone, Loader2, Image as ImageIcon,
+  Phone, Video 
 } from 'lucide-react';
-
 import api from "../axiosConfig";
 import UserTools from '../components/UserTools';
 import messageImage from "../images/messageSent.svg"; 
@@ -85,6 +85,7 @@ const Messages = () => {
   const [showSearchModal, setShowSearchModal] = useState(false);
   const [selectedImage, setSelectedImage] = useState(null);
   const [imagePreview, setImagePreview] = useState(null);
+  const [hasNavigatedBack, setHasNavigatedBack] = useState(false);
 
   // ==========================================
   // 3. QUERIES
@@ -186,15 +187,15 @@ const Messages = () => {
     }
   }, [activeChat]);
 
-  useEffect(() => {
-    const lastChatId = localStorage.getItem('lastActiveChatId');
-    if (lastChatId && chats.length > 0 && !activeChat) {
-      const lastChat = chats.find(c => c.id === lastChatId);
-      if (lastChat) {
-        handleChatSelect(lastChat);
-      }
+   useEffect(() => {
+  const lastChatId = localStorage.getItem('lastActiveChatId');
+  if (lastChatId && chats.length > 0 && !activeChat && !hasNavigatedBack) {
+    const lastChat = chats.find(c => c.id === lastChatId);
+    if (lastChat) {
+      handleChatSelect(lastChat);
     }
-  }, [chats, activeChat]);
+  }
+}, [chats, activeChat, hasNavigatedBack]);
 
   // ==========================================
   // 5. HANDLERS
@@ -290,19 +291,21 @@ const Messages = () => {
     }
   };
 
-  const handleChatSelect = (chat) => {
-    setActiveChat(chat);
-    if (isMobile) setShowMobileChat(true);
-  };
+const handleChatSelect = (chat) => {
+  setActiveChat(chat);
+  setHasNavigatedBack(false); // 🔥 Reset
+  if (isMobile) setShowMobileChat(true);
+};
 
-  const handleBackNavigation = () => {
-    if (isMobile && showMobileChat) {
-      setShowMobileChat(false);
-      setActiveChat(null);
-    } else {
-      navigate('/dashboard');
-    }
-  };
+const handleBackNavigation = () => {
+  if (showMobileChat) {
+    setShowMobileChat(false);
+    setActiveChat(null);
+    setHasNavigatedBack(true); // 🔥 Zuia useEffect kufungua tena
+  } else {
+    navigate('/dashboard');
+  }
+};
 
   const getSenderName = (msg) => {
     if (msg.sender_id === currentUserId) return "Me";
@@ -495,18 +498,37 @@ const Messages = () => {
               <div className="flex flex-col h-full">
                 
                 <div className="flex items-center justify-between p-3 md:px-5 border-b border-[#eee] dark:border-[#334155] bg-white dark:bg-[#1e293b] shrink-0">
-                  <div className="flex items-center gap-3">
-                    {isMobile && showMobileChat && (
-                      <button onClick={handleBackNavigation} className="flex items-center justify-center bg-[#f0f0f0] dark:bg-[#334155] rounded-full w-10 h-10 border-none cursor-pointer">
-                        <ChevronLeft size={28} className="text-[#333] dark:text-white" />
-                      </button>
-                    )}
-                    <div className="w-10 h-10 bg-gray-200 dark:bg-[#334155] rounded-full flex items-center justify-center overflow-hidden">
-                      {activeChat.avatar ? <img src={activeChat.avatar} alt={activeChat.name} className="w-full h-full object-cover" /> : <span className="font-bold">{activeChat.name[0]?.toUpperCase() || '?'}</span>}
-                    </div>
-                    <h4 className="m-0 text-base font-bold text-gray-900 dark:text-white">{activeChat.name}</h4>
-                  </div>
-                </div>
+  {/* Upande wa Kushoto: Back, Avatar, Jina */}
+  <div className="flex items-center gap-3 min-w-0 flex-1">
+    {isMobile && showMobileChat && (
+      <button onClick={handleBackNavigation} className="flex items-center justify-center bg-[#f0f0f0] dark:bg-[#334155] rounded-full w-10 h-10 border-none cursor-pointer shrink-0">
+        <ChevronLeft size={28} className="text-[#333] dark:text-white" />
+      </button>
+    )}
+    <div className="w-10 h-10 bg-gray-200 dark:bg-[#334155] rounded-full flex items-center justify-center overflow-hidden shrink-0">
+      {activeChat.avatar ? <img src={activeChat.avatar} alt={activeChat.name} className="w-full h-full object-cover" /> : <span className="font-bold">{activeChat.name[0]?.toUpperCase() || '?'}</span>}
+    </div>
+    <h4 className="m-0 text-base font-bold text-gray-900 dark:text-white truncate">{activeChat.name}</h4>
+  </div>
+
+  {/* 🔥 Upande wa Kulia: Vitufe vya Simu na Video */}
+  <div className="flex items-center gap-2 shrink-0 ml-2">
+    <button 
+      onClick={() => window.open(`tel:${activeChat.phone || ''}`)}
+      className="p-2 rounded-full bg-gray-100 dark:bg-gray-800 text-gray-600 dark:text-gray-300 hover:bg-brand-orange hover:text-white transition-colors"
+      title="Voice Call"
+    >
+      <Phone size={18} />
+    </button>
+    <button 
+      onClick={() => window.open(`https://meet.jit.si/SkyfallChat_${activeChat.id}`, '_blank')}
+      className="p-2 rounded-full bg-gray-100 dark:bg-gray-800 text-gray-600 dark:text-gray-300 hover:bg-brand-orange hover:text-white transition-colors"
+      title="Video Call"
+    >
+      <Video size={18} />
+    </button>
+  </div>
+</div>
 
                 <div className={`flex-1 overflow-y-auto p-4 md:p-5 bg-[#f5f5f7] dark:bg-[#0f172a] flex flex-col gap-3 ${isMobile ? 'mb-[60px]' : 'pb-[60px] mb-5'}`}>
                   {loadingMessages ? (

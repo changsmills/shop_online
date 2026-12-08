@@ -5,7 +5,7 @@ import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { 
   LayoutDashboard, MessageSquare, ClipboardList, 
   Settings, Send, Menu, ChevronLeft, Home, Bell, Megaphone,
-  Search, Image as ImageIcon 
+  Search, Image as ImageIcon, Phone, Video 
 } from 'lucide-react';
 import messageImage from "../images/messageSent.svg"; 
 
@@ -26,6 +26,7 @@ const SupplierMessages = () => {
   const [selectedImage, setSelectedImage] = useState(null);
   const [imagePreview, setImagePreview] = useState(null);
   const [currentUserId, setCurrentUserId] = useState(null);
+  const [unreadCount, setUnreadCount] = useState(0);
 
   useEffect(() => {
     const checkMobile = () => setIsMobile(window.innerWidth <= 768);
@@ -96,6 +97,7 @@ const SupplierMessages = () => {
 
       const data = response.data.results || response.data || [];
       const chatGroups = {};
+      let totalUnread = 0;
 
       data.forEach(msg => {
         const isISender = msg.sender_id === currentUserId;
@@ -103,6 +105,10 @@ const SupplierMessages = () => {
         const partnerName = isISender ? msg.receiver_name : msg.sender_name;
         const finalName = partnerName || `Mteja ${actualPartnerId.slice(0,4)}`;
         
+        if (!isISender && msg.is_read === false) {
+          totalUnread++;
+        }
+
         if (actualPartnerId && !chatGroups[actualPartnerId]) {
           chatGroups[actualPartnerId] = {
             id: actualPartnerId,
@@ -111,11 +117,12 @@ const SupplierMessages = () => {
             lastMsg: msg.content || (msg.image ? '📷 Picha' : ''),
             date: new Date(msg.created_at).toLocaleDateString(),
             timestamp: new Date(msg.created_at).getTime(),
-            isUnread: msg.is_read === false && msg.sender_id !== currentUserId
+            isUnread: !isISender && msg.is_read === false
           };
         }
       });
 
+      setUnreadCount(totalUnread);
       setChats(Object.values(chatGroups).sort((a,b) => b.timestamp - a.timestamp));
     } catch (err) {
       console.error("Error fetching inbox:", err.response?.data || err.message);
@@ -171,6 +178,10 @@ const SupplierMessages = () => {
     await fetchMessages(chat.id);
     scrollToBottom();
     if (isMobile) setShowMobileChat(true);
+    if (chat.isUnread) {
+      setUnreadCount(prev => Math.max(0, prev - 1));
+      fetchInbox();
+    }
   };
 
   const handleBackToChatList = () => {
@@ -181,7 +192,7 @@ const SupplierMessages = () => {
 
   const sidebarItems = [
     { icon: <LayoutDashboard size={20} />, path: '/dashboard/sellerboard', label: 'My Store' },
-    { icon: <MessageSquare size={20} />, path: '/dashboard/supplier-messages', label: 'Messages' },
+    { icon: <MessageSquare size={20} />, path: '/dashboard/supplier-messages', label: 'Messages', badge: unreadCount },
     { icon: <ClipboardList size={20} />, path: '/dashboard/supplier-notifications', label: 'Order Alerts' },
     { icon: <Settings size={20} />, path: '/dashboard/supplier-settings', label: 'Settings' },
   ];
@@ -214,7 +225,14 @@ const SupplierMessages = () => {
                 to={item.path} 
                 className={`flex items-center h-[48px] mx-2.5 my-1 rounded-lg transition-colors ${location.pathname.startsWith(item.path) ? 'bg-orange-50 dark:bg-orange-950/30 text-brand-orange' : 'text-gray-600 dark:text-gray-400 hover:bg-gray-100 dark:hover:bg-gray-900'}`}
               >
-                <div className="min-w-[52px] flex justify-center items-center">{item.icon}</div>
+                <div className="min-w-[52px] flex justify-center items-center relative">
+                  {item.icon}
+                  {item.badge > 0 && (
+                    <span className="absolute -top-1 -right-1 bg-red-500 text-white text-[9px] font-bold px-1 py-px rounded-full min-w-[14px] h-[14px] flex items-center justify-center">
+                      {item.badge > 99 ? "99+" : item.badge}
+                    </span>
+                  )}
+                </div>
                 <span className={`text-sm font-semibold whitespace-nowrap transition-opacity duration-200 ${isExpanded ? 'opacity-100' : 'opacity-0'}`}>{item.label}</span>
               </Link>
             ))}
@@ -300,15 +318,41 @@ const SupplierMessages = () => {
             ) : (
               <div className="flex flex-col h-full">
                 
-                {/* CHAT HEADER */}
-                <div className="flex items-center gap-3 p-4 border-b border-gray-200 dark:border-gray-800 bg-white dark:bg-black shrink-0">
-                  {isMobile && showMobileChat && (
-                    <button onClick={handleBackToChatList} className="p-1 bg-transparent border-none cursor-pointer">
-                      <ChevronLeft size={24} className="text-gray-600 dark:text-gray-400" />
+                {/* 🔥 CHAT HEADER (IMErekebishwa) */}
+                <div className="flex items-center justify-between p-4 border-b border-gray-200 dark:border-gray-800 bg-white dark:bg-black shrink-0">
+                  
+                  {/* Upande wa Kushoto: Back + Avatar + Jina */}
+                  <div className="flex items-center gap-3 min-w-0 flex-1">
+                    {isMobile && showMobileChat && (
+                      <button onClick={handleBackToChatList} className="p-1 bg-transparent border-none cursor-pointer shrink-0">
+                        <ChevronLeft size={24} className="text-gray-600 dark:text-gray-400" />
+                      </button>
+                    )}
+                    <div className="w-10 h-10 rounded-full bg-brand-orange text-white flex items-center justify-center font-bold shrink-0">
+                      {activeChat.name[0]}
+                    </div>
+                    <h4 className="m-0 text-base font-bold text-gray-900 dark:text-white truncate">
+                      {activeChat.name}
+                    </h4>
+                  </div>
+
+                  {/* Upande wa Kulia: Vitufe vya Simu na Video */}
+                  <div className="flex items-center gap-2 shrink-0 ml-2">
+                    <button 
+                      onClick={() => window.open(`tel:${activeChat.phone || ''}`)}
+                      className="p-2 rounded-full bg-gray-100 dark:bg-gray-800 text-gray-600 dark:text-gray-300 hover:bg-brand-orange hover:text-white transition-colors"
+                      title="Voice Call"
+                    >
+                      <Phone size={18} />
                     </button>
-                  )}
-                  <div className="w-10 h-10 rounded-full bg-brand-orange text-white flex items-center justify-center font-bold shrink-0">{activeChat.name[0]}</div>
-                  <h4 className="m-0 text-base font-bold text-gray-900 dark:text-white">{activeChat.name}</h4>
+                    <button 
+                      onClick={() => window.open(`https://meet.jit.si/SkyfallChat_${activeChat.id}`, '_blank')}
+                      className="p-2 rounded-full bg-gray-100 dark:bg-gray-800 text-gray-600 dark:text-gray-300 hover:bg-brand-orange hover:text-white transition-colors"
+                      title="Video Call"
+                    >
+                      <Video size={18} />
+                    </button>
+                  </div>
                 </div>
                 
                 {/* MESSAGES DISPLAY */}

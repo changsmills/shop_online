@@ -15,7 +15,7 @@ export default function UserTools({ session: propSession, isMobile }) {
   const [localSession, setLocalSession] = useState(null);
   const [userStoreId, setUserStoreId] = useState(null);
   const [unreadMsgCount, setUnreadMsgCount] = useState(0);
-  const [unreadNotificationsCount, setUnreadNotificationsCount] = useState(0); // 🔥 State mpya
+  const [unreadNotificationsCount, setUnreadNotificationsCount] = useState(0);
 
   const { cartItems } = useCart();
   const navigate = useNavigate();
@@ -29,11 +29,13 @@ export default function UserTools({ session: propSession, isMobile }) {
 
       if (token) {
         // 1. Pata Profile
+        let myId = null;
         try {
           const profileRes = await api.get('/profile/', {
             headers: { Authorization: `Bearer ${token}` }
           });
           const profile = profileRes.data;
+          myId = profile.id; // 🔥 Hifadhi ID yako
           setLocalSession({
             user: {
               email: profile.email || "User",
@@ -56,22 +58,35 @@ export default function UserTools({ session: propSession, isMobile }) {
           console.error("Error fetching user store:", err);
         }
 
-        // 3. Pata Messages
+        // 3. Pata Messages (🔥 IMErekebishwa)
         try {
           const msgRes = await api.get('/messages/', {
             params: { is_read: false },
             headers: { Authorization: `Bearer ${token}` }
           });
-          setUnreadMsgCount(msgRes.data?.length || 0);
-        } catch (err) { /* ignore */ }
+          
+          // 🔥 Pata data sahihi (results au data)
+          const messages = msgRes.data?.results || msgRes.data || [];
+          
+          // 🔥 Chuja messages ambazo wewe siye sender
+          const unread = messages.filter(msg => msg.sender_id !== myId);
+          
+          setUnreadMsgCount(unread.length);
+        } catch (err) { 
+          console.error("Error fetching messages:", err);
+          setUnreadMsgCount(0);
+        }
 
-        // 4. Pata Notifications (🔥 MPYA)
+        // 4. Pata Notifications
         try {
           const notifRes = await api.get('/notifications/', {
             params: { is_read: false },
             headers: { Authorization: `Bearer ${token}` }
           });
-          setUnreadNotificationsCount(notifRes.data?.length || 0);
+          
+          // 🔥 Pata data sahihi
+          const notifs = notifRes.data?.results || notifRes.data || [];
+          setUnreadNotificationsCount(notifs.length || 0);
         } catch (err) { 
           console.log("Notifications API haipo bado, tunaweka 0"); 
           setUnreadNotificationsCount(0);
@@ -214,14 +229,14 @@ export default function UserTools({ session: propSession, isMobile }) {
 
         <div className={`flex items-center ${isMobile ? 'gap-1.5' : 'gap-3'}`}>
 
-          {/* 🔥 NOTIFICATIONS (Sasa inatumia unreadNotificationsCount) */}
+          {/* 🔥 NOTIFICATIONS */}
           <Link
             to="/dashboard/notifications"
             className="flex flex-col items-center hover:opacity-80 transition-opacity no-underline"
           >
             <div className="relative flex">
               <Bell size={isMobile ? 22 : 20} className="text-gray-800 dark:text-white" />
-              {unreadNotificationsCount > 0 && ( // 🔥 Badilisha hapa
+              {unreadNotificationsCount > 0 && (
                 <span className="absolute -top-1 -right-1.5 bg-[#ff4e00] text-white rounded-full w-3.5 h-3.5 text-[9px] flex items-center justify-center">
                   {unreadNotificationsCount}
                 </span>

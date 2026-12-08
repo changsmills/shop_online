@@ -441,6 +441,7 @@ class MessageViewSet(viewsets.ModelViewSet):
         
         current_user_id = current_user_profile.id
         partner_id = self.request.query_params.get('partner_id')
+        is_read = self.request.query_params.get('is_read') # 🔥 Ongeza hii
         
         # 🔥 Kama tuna partner_id, chuja messages kati ya current_user na partner
         if partner_id:
@@ -454,6 +455,14 @@ class MessageViewSet(viewsets.ModelViewSet):
             from django.db.models import Q
             queryset = queryset.filter(
                 Q(sender_id=current_user_id) | Q(receiver_id=current_user_id)
+            )
+        
+        # 🔥 MUHIMU: Kama is_read=false, chuja messages ambazo HAZIJASOMWA NA WEWE
+        # (yaani, wewe ndiye receiver, sio sender)
+        if is_read == 'false':
+            queryset = queryset.filter(
+                receiver_id=current_user_id,  # Wewe ndiye mpokeaji
+                is_read=False                 # Haijasomwa
             )
         
         # 🔥 Mpangilio sahihi (Zamani kwanza)

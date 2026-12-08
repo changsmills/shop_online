@@ -1,14 +1,17 @@
 import React from "react";
 import { Home, LayoutGrid, ShoppingCart, MessageSquare, User } from "lucide-react";
 import { useNavigate, useLocation } from "react-router-dom";
-import SignInBanner from "./SignInBanner"; // 🔥 1. Tumeingiza SignInBanner hapa
+import SignInBanner from "./SignInBanner";
+import api from "../axiosConfig"; // 🔥 Ongeza hii kwa ajili ya API
 
 const BottomNav = ({ activeMenu, onOpenCategories, session }) => {
   const navigate = useNavigate();
   const location = useLocation();
 
   const [cartCount, setCartCount] = React.useState(0);
+  const [unreadMsgCount, setUnreadMsgCount] = React.useState(0); // 🔥 State mpya
 
+  // 🔥 Cart Count Logic
   React.useEffect(() => {
     const updateCartCount = () => {
       try {
@@ -30,6 +33,45 @@ const BottomNav = ({ activeMenu, onOpenCategories, session }) => {
     };
   }, []);
 
+  // 🔥 Unread Messages Logic
+  React.useEffect(() => {
+
+  const fetchUnreadMessages = async () => {
+  try {
+    const token = localStorage.getItem('access_token');
+    if (!token) return;
+
+    const res = await api.get('/messages/', {
+      params: { is_read: false },
+      headers: { Authorization: `Bearer ${token}` }
+    });
+    
+    // 🔥 Pata data sahihi (results au data)
+    const messages = res.data?.results || res.data || [];
+    
+    // 🔥 Pata ID yako
+    const profileRes = await api.get('/profile/', {
+      headers: { Authorization: `Bearer ${token}` }
+    });
+    const myId = profileRes.data.id;
+    
+    // 🔥 Chuja messages ambazo wewe siye sender
+    const unread = messages.filter(msg => msg.sender_id !== myId);
+    
+    setUnreadMsgCount(unread.length);
+  } catch (err) {
+    console.error("Error fetching unread messages:", err);
+    setUnreadMsgCount(0);
+  }
+};
+
+    fetchUnreadMessages();
+    
+    // Refetch kila baada ya sekunde 15 (kama unataka)
+    const interval = setInterval(fetchUnreadMessages, 15000);
+    return () => clearInterval(interval);
+  }, []);
+
   const isActive = (path) => location.pathname === path;
 
   const navItemClass = (active) =>
@@ -40,13 +82,10 @@ const BottomNav = ({ activeMenu, onOpenCategories, session }) => {
     }`;
 
   return (
-    // 🔥 2. Div mama inashikilia nafasi ya chini kabisa (fixed bottom-0)
     <div className="fixed bottom-0 left-0 right-0 z-[1000] flex flex-col md:hidden">
       
-      {/* 🔥 3. SignInBanner inakaa hapa juu ya Nav */}
       <SignInBanner />
 
-      {/* 🔥 4. Nav yako sasa iko chini kabisa (haina 'fixed' tena) */}
       <nav
         className="h-[60px] w-full bg-white dark:bg-[#0a0a0a] flex justify-around items-center
                    border-t-[0.5px] border-gray-200 dark:border-gray-800 shadow-[0_-1px_8px_rgba(0,0,0,0.03)]
@@ -76,12 +115,23 @@ const BottomNav = ({ activeMenu, onOpenCategories, session }) => {
           <span className="text-[10px] font-medium tracking-[0.02em] leading-[1.2]">Categories</span>
         </div>
 
-        {/* 3. MESSENGER */}
+        {/* 3. MESSENGER (Sasa ina unread count) */}
         <div
           className={navItemClass(isActive("/dashboard/messages"))}
           onClick={() => navigate("/dashboard/messages")}
         >
-          <MessageSquare size={20} strokeWidth={2.5} className="w-5 h-5 shrink-0" />
+          <div className="relative flex items-center justify-center">
+            <MessageSquare size={20} strokeWidth={2.5} className="w-5 h-5 shrink-0" />
+            {unreadMsgCount > 0 && (
+              <span
+                className="absolute -top-1.5 -right-2 bg-[#ff4d4f] text-white
+                           text-[9px] font-bold px-1 py-px rounded-full min-w-3.5 h-3.5
+                           flex items-center justify-center border-[1.5px] border-white dark:border-[#0a0a0a] leading-none"
+              >
+                {unreadMsgCount > 99 ? "99+" : unreadMsgCount}
+              </span>
+            )}
+          </div>
           <span className="text-[10px] font-medium tracking-[0.02em] leading-[1.2]">Messenger</span>
         </div>
 
