@@ -508,7 +508,13 @@ const handleBackNavigation = () => {
     <div className="w-10 h-10 bg-gray-200 dark:bg-[#334155] rounded-full flex items-center justify-center overflow-hidden shrink-0">
       {activeChat.avatar ? <img src={activeChat.avatar} alt={activeChat.name} className="w-full h-full object-cover" /> : <span className="font-bold">{activeChat.name[0]?.toUpperCase() || '?'}</span>}
     </div>
-    <h4 className="m-0 text-base font-bold text-gray-900 dark:text-white truncate">{activeChat.name}</h4>
+<h4
+  title={activeChat.name}
+  className="m-0 text-base font-bold text-gray-900 dark:text-white 
+  min-w-0 flex-1 truncate whitespace-nowrap overflow-hidden"
+>
+  {activeChat.name}
+</h4>
   </div>
 
   {/* 🔥 Upande wa Kulia: Vitufe vya Simu na Video */}
