@@ -5,13 +5,15 @@ import { useNavigate, Link, useLocation } from 'react-router-dom';
 import { 
   Trash2, ShoppingBag, Store, Minus, Plus, 
   ChevronLeft, Bell, Search, ShieldCheck,
-  LayoutDashboard, MessageSquare, ClipboardList, BarChart3, Settings, Menu
+  LayoutDashboard, MessageSquare, ClipboardList, BarChart3, Settings, Menu, Home, User, X,
+  ShoppingCart // 🔥 Ongeza hii
 } from 'lucide-react';
 import UserTools from '../components/UserTools';
 import api from "../axiosConfig";
 
 export default function CartPage({ session }) {
-  const [isExpanded, setIsExpanded] = useState(false);
+  const [isExpanded, setIsExpanded] = useState(false); 
+  const [searchQuery, setSearchQuery] = useState(""); // 🔥 State ya kutafuta
   const { cartItems, removeFromCart, updateQuantity } = useCart();
   const navigate = useNavigate();
   const location = useLocation();
@@ -24,6 +26,11 @@ export default function CartPage({ session }) {
 
   const totalAmount = cartItems.reduce((acc, item) => acc + (item.price * item.quantity), 0);
   const totalItems = cartItems.reduce((acc, item) => acc + item.quantity, 0);
+
+  // 🔥 LOGIC YA KUTAFUTA (SEARCH FILTER)
+  const filteredCartItems = cartItems.filter(item => 
+    item.name.toLowerCase().includes(searchQuery.toLowerCase())
+  );
 
   const getProductImage = (item) => {
     if (item.cover_image_url) return item.cover_image_url;
@@ -42,14 +49,6 @@ export default function CartPage({ session }) {
     return '/placeholder-image.jpg';
   };
 
-  const sidebarItems = [
-    { icon: <LayoutDashboard size={20} />, path: '/dashboard', label: 'Dashboard' },
-    { icon: <MessageSquare size={20} />, path: '/dashboard/messages', label: 'Messages' },
-    { icon: <ClipboardList size={20} />, path: '/dashboard/orders', label: 'Orders' },
-    { icon: <BarChart3 size={20} />, path: '/dashboard/analytics', label: 'Analytics' },
-    { icon: <Settings size={20} />, path: '/dashboard/settings', label: 'Settings' },
-  ];
-
   const handleCheckout = () => {
     if (cartItems.length === 0) {
       alert("Kikapu chako kiko tupu!");
@@ -65,82 +64,106 @@ export default function CartPage({ session }) {
     navigate('/checkout');
   };
 
+  const sidebarItems = [
+    { icon: <LayoutDashboard size={20} />, path: '/dashboard', label: 'Dashboard' },
+    { icon: <MessageSquare size={20} />, path: '/dashboard/messages', label: 'Messages' },
+    { icon: <ShoppingCart size={20} />, path: '/cart', label: 'Cart' }, // 🔥 Ongeza hii
+    { icon: <ClipboardList size={20} />, path: '/dashboard/orders', label: 'Orders' },
+    { icon: <BarChart3 size={20} />, path: '/dashboard/analytics', label: 'Analytics' },
+    { icon: <Settings size={20} />, path: '/dashboard/settings', label: 'Settings' },
+  ];
+
   return (
-    <div className="flex flex-col min-h-screen bg-gray-50 dark:bg-[#0f172a]
-     text-gray-900 dark:text-gray-100 font-sans">
+    <div className="flex flex-col h-screen bg-gray-50 dark:bg-[#0f172a] text-gray-900 dark:text-gray-100 font-sans overflow-hidden">
       
       {/* HEADER */}
-      <header className="flex justify-between items-center px-4 py-3 md:px-6 border-b border-gray-200 dark:border-slate-700 bg-white dark:bg-[#1e293b] z-[100]">
-        <div className="flex items-center gap-4">
-          <Menu 
-            size={22} 
-            className="hidden md:block cursor-pointer text-gray-500 hover:text-gray-800 dark:hover:text-gray-200 transition-colors" 
-            onClick={() => setIsExpanded(!isExpanded)} 
-          />
-          <Link to="/dashboard" className="text-xl font-extrabold text-[#ff6a00] hover:opacity-80 transition-opacity">
+      <header className="flex justify-between items-center px-4 py-3 md:px-6 border-b border-gray-200 dark:border-slate-700 bg-white dark:bg-[#1e293b] z-[100] shrink-0">
+        <div className="flex items-center gap-4 flex-1">
+          
+          {/* 🔥 HAMBURGER MENU */}
+          <button 
+            onClick={() => setIsExpanded(!isExpanded)}
+            className="p-1 text-gray-500 hover:text-[#ff6a00] transition-colors shrink-0"
+            title="Menu"
+          >
+            <Menu size={22} />
+          </button>
+
+          <Link to="/dashboard" className="text-xl font-extrabold text-[#ff6a00] hover:opacity-80 transition-opacity shrink-0">
             Skyfall
           </Link>
           
-          <div className="hidden md:flex items-center bg-gray-100 dark:bg-slate-800 px-3 py-1.5 rounded-lg ml-4">
-            <Search size={16} className="text-gray-400" />
+          {/* 🔥 SEARCH BAR INAYOFANYA KAZI */}
+          <div className="flex-1 flex items-center bg-gray-100 dark:bg-slate-800 px-3 py-1.5 rounded-lg ml-2 md:ml-4 max-w-md">
+            <Search size={16} className="text-gray-400 shrink-0" />
             <input 
               type="text" 
-              placeholder="Search in cart..." 
-              className="bg-transparent border-none outline-none ml-2 text-sm text-gray-700 dark:text-gray-200 w-48"
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)} // 🔥 Inabadilisha searchQuery
+              placeholder="Search your cart items..." 
+              className="bg-transparent border-none outline-none ml-2 text-sm text-gray-700 dark:text-gray-200 w-full"
             />
+            {searchQuery && (
+              <button onClick={() => setSearchQuery("")} className="text-gray-400 hover:text-gray-600">
+                <X size={16} />
+              </button>
+            )}
           </div>
-        </div>
-
-        <div className="flex items-center gap-4">
-          <Bell size={20} className="hidden md:block cursor-pointer text-gray-500 hover:text-gray-800 dark:hover:text-gray-200" />
-          <UserTools session={session} />
         </div>
       </header>
 
-      <div className="flex flex-1 overflow-hidden">
+      <div className="flex flex-1 overflow-hidden relative">
         
-        {/* SIDEBAR (Desktop Only) */}
+        {/* SIDEBAR */}
         <aside 
-          className={`hidden md:flex flex-col pt-5 border-r border-gray-200 dark:border-slate-700 bg-white dark:bg-[#1e293b] transition-all duration-300 ease-in-out overflow-hidden whitespace-nowrap z-10 ${
-            isExpanded ? 'w-[240px]' : 'w-[75px]'
-          }`}
-          onMouseEnter={() => setIsExpanded(true)}
-          onMouseLeave={() => setIsExpanded(false)}
+          className={`fixed top-[57px] bottom-0 left-0 bg-white dark:bg-[#1e293b] border-r border-gray-200 dark:border-slate-700 z-[50] transition-transform duration-300 ease-in-out overflow-y-auto
+            ${isExpanded ? 'translate-x-0 w-60' : '-translate-x-full w-60'}
+            md:relative md:translate-x-0 md:top-0 md:bottom-auto md:h-full
+            ${isExpanded ? 'md:w-60' : 'md:w-[70px] md:-translate-x-0'}
+          `}
+          onMouseEnter={() => window.innerWidth >= 768 && setIsExpanded(true)}
+          onMouseLeave={() => window.innerWidth >= 768 && setIsExpanded(false)}
         >
-          {sidebarItems.map((item) => {
-            const isActive = location.pathname === item.path;
-            return (
-              <Link 
-                key={item.path} 
-                to={item.path} 
-                className={`flex items-center px-6 py-3 mx-2 my-1 rounded-lg transition-colors ${
-                  isActive 
-                    ? 'bg-orange-50 dark:bg-orange-950/30 text-[#ff6a00]' 
-                    : 'text-gray-500 dark:text-gray-400 hover:bg-gray-100 dark:hover:bg-slate-800'
-                }`}
-              >
-                <div className="min-w-[24px] flex justify-center">
-                  {item.icon}
-                </div>
-                <span className={`ml-4 text-sm font-semibold transition-opacity duration-200 ${isExpanded ? 'opacity-100' : 'opacity-0 hidden'}`}>
-                  {item.label}
-                </span>
-              </Link>
-            );
-          })}
+          <div className="flex flex-col pt-5 h-full">
+            {sidebarItems.map((item) => {
+              const isActive = location.pathname === item.path;
+              return (
+                <Link
+                  key={item.path}
+                  to={item.path}
+                  onClick={() => window.innerWidth < 768 && setIsExpanded(false)}
+                  className={`flex items-center px-6 py-3 mx-2 my-1 rounded-lg no-underline transition-colors ${
+                    isActive
+                      ? 'text-[#ff6a00] bg-orange-50 dark:bg-[#2d2d44]'
+                      : 'text-gray-500 dark:text-slate-400 hover:bg-gray-50 dark:hover:bg-slate-700/50'
+                  }`}
+                >
+                  <div className="min-w-[22px] flex justify-center">{item.icon}</div>
+                  <span className={`ml-[15px] text-sm font-semibold transition-opacity duration-200 whitespace-nowrap ${
+                    isExpanded ? 'opacity-100' : 'opacity-0 md:opacity-0'
+                  }`}>
+                    {item.label}
+                  </span>
+                </Link>
+              );
+            })}
+          </div>
         </aside>
 
+        {/* OVERLAY */}
+        {isExpanded && (
+          <div 
+            className="fixed inset-0 top-[57px] bg-black/50 z-[40] md:hidden"
+            onClick={() => setIsExpanded(false)}
+          />
+        )}
+
         {/* MAIN CONTENT */}
-        <main className="flex-1 p-4 md:p-6 bg-gray-50 dark:bg-[#0f172a] overflow-y-auto pb-32 md:pb-6">
+        <main className="flex-1 p-4 md:p-6 bg-gray-50 dark:bg-[#0f172a] overflow-y-auto pb-6">
           <div className="max-w-[1100px] mx-auto">
             
-            <div className="flex items-center gap-2 mb-5 cursor-pointer text-gray-500 dark:text-gray-400 hover:text-[#ff6a00] transition-colors" onClick={() => navigate(-1)}>
-              <ChevronLeft size={20} />
-              <span className="font-semibold text-sm">Back to shopping</span>
-            </div>
-
             <h2 className="text-xl md:text-2xl font-extrabold mb-6 text-gray-900 dark:text-white">
-              Shopping Cart ({totalItems})
+              Shopping Cart ({filteredCartItems.length})
             </h2>
 
             {loading ? (
@@ -149,28 +172,30 @@ export default function CartPage({ session }) {
                   <div key={i} className="animate-pulse bg-white dark:bg-[#1e293b] h-28 rounded-xl border border-gray-200 dark:border-slate-700"></div>
                 ))}
               </div>
-            ) : cartItems.length === 0 ? (
+            ) : filteredCartItems.length === 0 ? (
               <div className="text-center py-16 px-4 bg-white dark:bg-[#1e293b] rounded-2xl border border-gray-200 dark:border-slate-700 shadow-sm">
-                <ShoppingBag size={64} className="text-gray-300 dark:text-slate-600 mx-auto mb-4" />
-                <h3 className="text-lg font-bold text-gray-800 dark:text-gray-200 mb-6">Kikapu chako kiko tupu!</h3>
-                <button 
-                  onClick={() => navigate('/dashboard')}
-                  className="px-6 py-3 bg-[#ff6a00] text-white font-bold rounded-full hover:bg-orange-600 transition-colors"
-                >
-                  Anza Manunuzi
-                </button>
-              </div>
+  <ShoppingBag size={64} className="text-gray-300 dark:text-slate-600 mx-auto mb-4" />
+  <h3 className="text-lg font-bold text-gray-800 dark:text-gray-200 mb-6">
+    {searchQuery ? "No items match your search." : "Your cart is empty!"}
+  </h3>
+  <button 
+    onClick={() => navigate('/dashboard')}
+    className="px-6 py-3 bg-[#ff6a00] text-white font-bold rounded-full hover:bg-orange-600 transition-colors"
+  >
+    Start Shopping
+  </button>
+</div>
             ) : (
               <div className="flex flex-col md:flex-row gap-6 items-start">
                   
-                {/* LIST YA BIDHAA */}
+                {/* LIST YA BIDHAA (INACHUJWA) */}
                 <div className="flex-1 flex flex-col bg-white dark:bg-[#1e293b] rounded-xl border border-gray-200 dark:border-slate-700 overflow-hidden shadow-sm">
                   <div className="px-5 py-3 border-b border-gray-100 dark:border-slate-700 flex items-center gap-2 font-bold text-sm text-gray-800 dark:text-gray-200">
                     <Store size={18} className="text-[#ff6a00]" />
                     <span>Skyfall Verified Items</span>
                   </div>
 
-                  {cartItems.map((item) => (
+                  {filteredCartItems.map((item) => (
                     <div key={item.uniqueCartId} className="flex flex-col md:flex-row gap-3 md:gap-5 p-4 md:p-5 border-b border-gray-100 dark:border-slate-700 last:border-0">
                       <img 
                         src={getProductImage(item)} 

@@ -9,7 +9,7 @@ import { useQuery } from '@tanstack/react-query';
 
 // 2. Function ya kuchukua data (nje ya component)
 const fetchTopStores = async ({ queryKey }) => {
-  const [_, locationKey, categoryId] = queryKey; // 🔥 Ongeza categoryId hapa
+  const [_, locationKey, categoryId] = queryKey; 
   
   const location = locationKey !== 'no-location' ? JSON.parse(locationKey) : null;
 
@@ -23,7 +23,6 @@ const fetchTopStores = async ({ queryKey }) => {
       },
     });
   } else {
-    // 🔥 Ongeza category_id kwenye params
     const params = {
       limit: 10,
       verification_status: 'approved',
@@ -36,21 +35,19 @@ const fetchTopStores = async ({ queryKey }) => {
     }
 
     response = await api.get('/stores/', { 
-  params: { 
-    ...params, 
-    public_view: 'true' 
-  } 
-});
-
+      params: { 
+        ...params, 
+        public_view: 'true' 
+      } 
+    });
   }
 
   return response.data.results || response.data || [];
 };
 
 export default function TopStores({ navigate, mobileCategory }) {
-
   const { t, i18n } = useTranslation();
-  const location = null; // Tumeondoa location kwa sasa kama ulivyofanya
+  const location = null; 
   
   const scrollContainerRef = useRef(null);
   const [showLeftArrow, setShowLeftArrow] = useState(false);
@@ -58,14 +55,11 @@ export default function TopStores({ navigate, mobileCategory }) {
   const scrollPosRef = useRef(0);
   const prevLocationKeyRef = useRef('');
 
-  // 3. Tumia useQuery
-  // Tunaweka location na lugha kwenye queryKey ili kama zikibadilika, data ichukuliwe upya
   const locationKey = location ? JSON.stringify(location) : 'no-location';
-
   const categoryId = mobileCategory?.isAll ? 'all' : (mobileCategory?.id || 'all');
   
   const { data: stores = [], isLoading } = useQuery({
-    queryKey: ['topStores', locationKey, categoryId, i18n.language], // 🔥 Ongeza categoryId hapa
+    queryKey: ['topStores', locationKey, categoryId, i18n.language], 
     queryFn: fetchTopStores,
     staleTime: 1000 * 60 * 5,
   });
@@ -96,9 +90,8 @@ export default function TopStores({ navigate, mobileCategory }) {
     }
   }, [stores]);
 
-  // 🔥 Rejesha scroll — anza mwanzo kama location/language/category imebadilika
   useEffect(() => {
-    const currentKey = `${locationKey}_${categoryId}_${i18n.language}`; // 🔥 Ongeza categoryId hapa
+    const currentKey = `${locationKey}_${categoryId}_${i18n.language}`; 
 
     if (prevLocationKeyRef.current !== currentKey) {
       prevLocationKeyRef.current = currentKey;
@@ -115,11 +108,11 @@ export default function TopStores({ navigate, mobileCategory }) {
   }, [stores, locationKey, categoryId, i18n.language]); 
 
   const renderHeader = () => (
-  <div 
-    data-aos="fade-down" 
-    className="flex justify-between items-center px-3 md:px-5 py-2 md:py-3 bg-[#fff7ed] dark:bg-[#1e293b] dark:border-b dark:border-[#334155] rounded-t-xl mb-2.5 md:mb-4 text-black dark:text-white"
-  >
-        <div className="flex flex-col">
+    <div 
+      data-aos="fade-down" 
+      className="flex justify-between items-center px-3 md:px-5 py-2 md:py-3 bg-[#fff7ed] dark:bg-[#1e293b] dark:border-b dark:border-[#334155] rounded-t-xl mb-2.5 md:mb-4 text-black dark:text-white"
+    >
+      <div className="flex flex-col">
         <div className="flex items-center gap-1.5 md:gap-2.5">
           <div className="w-6 h-6 md:w-8 md:h-8 rounded-full bg-orange-100 dark:bg-orange-500/20 flex items-center justify-center shrink-0">
             <Factory className="text-orange-500 dark:text-orange-400 w-3.5 h-3.5 md:w-4 md:h-4" />
@@ -136,24 +129,22 @@ export default function TopStores({ navigate, mobileCategory }) {
 
       <div className="flex items-center">
         <button 
-  className="bg-transparent border-none cursor-pointer flex items-center justify-center text-black dark:text-white p-1 transition-transform hover:translate-x-1 hover:text-orange-500 active:scale-95"
-  onClick={() => {
-    // 🔥 Chukua categoryId kutoka kwenye slider
-    const catId = mobileCategory?.isAll ? '' : mobileCategory?.id;
-    const catName = mobileCategory?.isAll ? 'All' : (i18n.language === 'sw' ? (mobileCategory?.name_sw || mobileCategory?.name) : mobileCategory?.name);
-    
-    // 🔥 Ongeza categoryId kwenye URL
-    const url = `/stores?section=top-suppliers&categoryId=${catId}&categoryName=${encodeURIComponent(catName)}`;
-    
-    if (window.innerWidth > 768) {
-      window.open(url, '_blank');
-    } else {
-      window.location.href = url;
-    }
-  }}
->
-  <ArrowRight size={20} className="md:w-6 md:h-6" />
-</button>
+          className="bg-transparent border-none cursor-pointer flex items-center justify-center text-black dark:text-white p-1 transition-transform hover:translate-x-1 hover:text-orange-500 active:scale-95"
+          onClick={() => {
+            const catId = mobileCategory?.isAll ? '' : mobileCategory?.id;
+            const catName = mobileCategory?.isAll ? 'All' : (i18n.language === 'sw' ? (mobileCategory?.name_sw || mobileCategory?.name) : mobileCategory?.name);
+            
+            const url = `/stores?section=top-suppliers&categoryId=${catId}&categoryName=${encodeURIComponent(catName)}`;
+            
+            if (window.innerWidth > 768) {
+              window.open(url, '_blank');
+            } else {
+              window.location.href = url;
+            }
+          }}
+        >
+          <ArrowRight size={20} className="md:w-6 md:h-6" />
+        </button>
       </div>
     </div>
   );
@@ -210,8 +201,8 @@ export default function TopStores({ navigate, mobileCategory }) {
             return (
               <div
                 key={store.id}
-                   data-aos="fade-right" 
-                   data-aos-delay={index < 5 ? index * 100 : 0}
+                data-aos="fade-right" 
+                data-aos-delay={index < 5 ? index * 100 : 0}
                 className="flex-[0_0_calc((100%-16px)/2.0)] min-w-[calc((100%-16px)/2.0)] 
                   sm:flex-[0_0_calc((100%-35px)/3.5)] sm:min-w-[calc((100%-35px)/3.5)] 
                   md:flex-[0_0_calc((100%-54px)/4.5)] md:min-w-[calc((100%-54px)/4.5)] 
@@ -232,6 +223,13 @@ export default function TopStores({ navigate, mobileCategory }) {
                   rating={store.average_rating}
                   isStore={true}
                   onClick={() => {
+                    // 🔥 TUMIA category_id KUTOKA KWENYE DUKA HILI
+                    // Badala ya kwenda /stores/${store.id} (Single Store),
+                    // Twende /stores?categoryId=... ili kuonyesha maduka yote ya category hiyo
+                    const catId = store.category_id || '';
+                    const catName = store.category?.name || 'Category';
+                    
+                    // Hifadhi taarifa za duka kama unavyotaka (optional)
                     const storeData = {
                       id: store.id,
                       store_name: store.store_name,
@@ -243,7 +241,10 @@ export default function TopStores({ navigate, mobileCategory }) {
                       is_verified: store.is_verified || false
                     };
                     sessionStorage.setItem('selectedStore', JSON.stringify(storeData));
-                    window.open(`/stores/${store.id}`, '_blank');
+
+                    // 🔥 Fungua All Stores ikiwa na category ya duka hili
+                    const url = `/stores?categoryId=${catId}&categoryName=${encodeURIComponent(catName)}`;
+                    window.open(url, '_blank');
                   }}
                 />
               </div>

@@ -1,3 +1,4 @@
+// src/components/UserTools.jsx
 import { useState, useEffect, useRef } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import api from "../axiosConfig";
@@ -14,6 +15,7 @@ export default function UserTools({ session: propSession, isMobile }) {
   const [localSession, setLocalSession] = useState(null);
   const [userStoreId, setUserStoreId] = useState(null);
   const [unreadMsgCount, setUnreadMsgCount] = useState(0);
+  const [unreadNotificationsCount, setUnreadNotificationsCount] = useState(0); // 🔥 State mpya
 
   const { cartItems } = useCart();
   const navigate = useNavigate();
@@ -26,6 +28,7 @@ export default function UserTools({ session: propSession, isMobile }) {
       if (!isMounted) return;
 
       if (token) {
+        // 1. Pata Profile
         try {
           const profileRes = await api.get('/profile/', {
             headers: { Authorization: `Bearer ${token}` }
@@ -43,6 +46,7 @@ export default function UserTools({ session: propSession, isMobile }) {
           setLocalSession({ user: { email: "User", full_name: "", role: "user" } });
         }
 
+        // 2. Pata Store
         try {
           const { data: stores } = await api.get('/stores/', {
             headers: { Authorization: `Bearer ${token}` }
@@ -52,6 +56,7 @@ export default function UserTools({ session: propSession, isMobile }) {
           console.error("Error fetching user store:", err);
         }
 
+        // 3. Pata Messages
         try {
           const msgRes = await api.get('/messages/', {
             params: { is_read: false },
@@ -60,9 +65,23 @@ export default function UserTools({ session: propSession, isMobile }) {
           setUnreadMsgCount(msgRes.data?.length || 0);
         } catch (err) { /* ignore */ }
 
+        // 4. Pata Notifications (🔥 MPYA)
+        try {
+          const notifRes = await api.get('/notifications/', {
+            params: { is_read: false },
+            headers: { Authorization: `Bearer ${token}` }
+          });
+          setUnreadNotificationsCount(notifRes.data?.length || 0);
+        } catch (err) { 
+          console.log("Notifications API haipo bado, tunaweka 0"); 
+          setUnreadNotificationsCount(0);
+        }
+
       } else {
         setLocalSession(null);
         setUserStoreId(null);
+        setUnreadNotificationsCount(0);
+        setUnreadMsgCount(0);
       }
     };
 
@@ -89,7 +108,6 @@ export default function UserTools({ session: propSession, isMobile }) {
     timer.current = setTimeout(() => setter(false), 300);
   };
 
-  // 🔥 Click toggle kwa mobile (hakuna hover)
   const handleCartClick = (e) => {
     if (isMobile) {
       e.preventDefault();
@@ -135,7 +153,6 @@ export default function UserTools({ session: propSession, isMobile }) {
             onMouseEnter={() => !isMobile && handleEnter(setIsCartOpen, cartTimer)}
             onMouseLeave={() => !isMobile && handleLeave(setIsCartOpen, cartTimer)}
           >
-            {/* Mobile close handle */}
             <div className="md:hidden flex justify-center mb-3">
               <div className="w-10 h-1 bg-gray-300 dark:bg-slate-600 rounded-full" />
             </div>
@@ -168,11 +185,10 @@ export default function UserTools({ session: propSession, isMobile }) {
         )}
       </div>
 
-            {/* ===== AUTH OR USER SECTION ===== */}
+      {/* ===== AUTH OR USER SECTION ===== */}
       {!session ? (
         <div className={`flex items-center ${isMobile ? 'gap-2' : 'gap-3'}`}>
           
-          {/* SIGN IN - Nyeusi kwenye Light Mode, Nyeupe kwenye Dark Mode */}
           <Link
             to="/dashboard/login"
             className={`font-semibold !text-black dark:!text-white hover:!text-orange-600 transition-colors no-underline ${
@@ -182,7 +198,6 @@ export default function UserTools({ session: propSession, isMobile }) {
             Sign in
           </Link>
 
-          {/* CREATE ACCOUNT - Background Nyeusi & Text Nyeupe (Light), Background Nyeupe & Text Nyeusi (Dark) */}
           <Link
             to="/dashboard/register"
             className={`flex items-center justify-center bg-black dark:bg-white 
@@ -199,23 +214,25 @@ export default function UserTools({ session: propSession, isMobile }) {
 
         <div className={`flex items-center ${isMobile ? 'gap-1.5' : 'gap-3'}`}>
 
-          {/* Notifications */}
+          {/* 🔥 NOTIFICATIONS (Sasa inatumia unreadNotificationsCount) */}
           <Link
             to="/dashboard/notifications"
             className="flex flex-col items-center hover:opacity-80 transition-opacity no-underline"
           >
             <div className="relative flex">
               <Bell size={isMobile ? 22 : 20} className="text-gray-800 dark:text-white" />
-              <span className="absolute -top-1 -right-1.5 bg-[#ff4e00] text-white rounded-full w-3.5 h-3.5 text-[9px] flex items-center justify-center">
-                3
-              </span>
+              {unreadNotificationsCount > 0 && ( // 🔥 Badilisha hapa
+                <span className="absolute -top-1 -right-1.5 bg-[#ff4e00] text-white rounded-full w-3.5 h-3.5 text-[9px] flex items-center justify-center">
+                  {unreadNotificationsCount}
+                </span>
+              )}
             </div>
             {!isMobile && (
               <span className="text-[10px] font-medium text-gray-500 dark:text-slate-400">Alerts</span>
             )}
           </Link>
 
-          {/* Messages */}
+          {/* MESSAGES */}
           <Link
             to="/dashboard/messages"
             className="flex flex-col items-center hover:opacity-80 transition-opacity no-underline"
@@ -255,12 +272,10 @@ export default function UserTools({ session: propSession, isMobile }) {
                 onMouseEnter={() => !isMobile && handleEnter(setIsUserOpen, userTimer)}
                 onMouseLeave={() => !isMobile && handleLeave(setIsUserOpen, userTimer)}
               >
-                {/* Mobile close handle */}
                 <div className="md:hidden flex justify-center mb-3">
                   <div className="w-10 h-1 bg-gray-300 dark:bg-slate-600 rounded-full" />
                 </div>
 
-                {/* User Header */}
                 <div className="text-center pb-3 border-b border-gray-200 dark:border-[#1f1f1f]">
                   <p className="text-sm font-bold text-gray-800 dark:text-white mb-1 overflow-hidden text-ellipsis whitespace-nowrap">
                     Hi, {session.user.full_name ? session.user.full_name : session.user.email.split('@')[0]}

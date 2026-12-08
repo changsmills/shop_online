@@ -211,6 +211,7 @@ function AppContent({ session }) {
         <Route path="/admin/ads" element={<AdApprovals />} />
         <Route path="/pricing" element={<PricingPage />} />
         <Route path="/dashboard/orders" element={session ? <MyOrders session={session} /> : <Navigate to="/dashboard/login" />} />
+        <Route path="/dashboard/orders/:id" element={session ? <MyOrders session={session} /> : <Navigate to="/dashboard/login" />} />
         <Route path="/update/:productId" element={session ? <UpdateProductPage /> : <Navigate to="/dashboard/login" />} />
         <Route path="/dispute" element={<Dispute />} />
         <Route path="/report-abuse" element={<ReportAbuse />} />

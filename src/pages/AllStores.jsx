@@ -57,6 +57,8 @@ export default function AllStores({ session }) {
   const location = useLocation();
   const navigate = useNavigate();
   const lastStoreRef = useRef();
+  // Ongeza hii karibu na refs zingine juu
+  const sidebarScrollRef = useRef(null);
 
   // 🔥 1. Soma URL kutoka kwenye browser
   const queryParams = new URLSearchParams(location.search);
@@ -78,6 +80,13 @@ export default function AllStores({ session }) {
     "Dar es Salaam", "Arusha", "Mwanza", "Zanzibar", "Dodoma",
     "Tanga", "Mbeya", "Morogoro", "Tabora", "Kigoma"
   ];
+
+  // 🔥 Hii inasoma URL kila inapobadilika
+useEffect(() => {
+  const queryParams = new URLSearchParams(location.search);
+  const urlCategory = queryParams.get('categoryId') || "";
+  setFilterCategory(urlCategory);
+}, [location.search]);
 
   // ==========================================
   // 3. QUERIES
@@ -149,18 +158,40 @@ export default function AllStores({ session }) {
     window.scrollTo({ top: 0, behavior: "smooth" });
   };
 
-  // 🔥 Auto-scroll kwenye mobile category slider
-  useEffect(() => {
+// 🔥 Auto-scroll kwenye category (Desktop Sidebar & Mobile Pills)
+useEffect(() => {
+  const timer = setTimeout(() => {
     if (filterCategory && categoryRefs.current[filterCategory]) {
-      setTimeout(() => {
-        categoryRefs.current[filterCategory]?.scrollIntoView({
-          behavior: 'smooth',
-          inline: 'center',
-          block: 'nearest'
+      const activeElement = categoryRefs.current[filterCategory];
+      
+      // 1. Kwa ajili ya Mobile Pills (horizontal scroll)
+      activeElement.scrollIntoView({
+        behavior: 'smooth',
+        inline: 'center',
+        block: 'nearest'
+      });
+
+      // 2. Kwa ajili ya Desktop Sidebar (vertical scroll)
+      // Tunatumia scrollTop ya sidebar badala ya scrollIntoView ili kuzuia ukurasa mzima kuscroll
+      if (sidebarScrollRef.current) {
+        const sidebar = sidebarScrollRef.current;
+        const elementTop = activeElement.offsetTop;
+        const sidebarHeight = sidebar.clientHeight;
+        const elementHeight = activeElement.clientHeight;
+
+        // Hesabu ili kitufe kiwe katikati ya sidebar
+        const scrollPosition = elementTop - (sidebarHeight / 2) + (elementHeight / 2);
+
+        sidebar.scrollTo({
+          top: scrollPosition,
+          behavior: 'smooth'
         });
-      }, 100);
+      }
     }
-  }, [filterCategory]);
+  }, 300); 
+
+  return () => clearTimeout(timer);
+}, [filterCategory, stores]);
 
 
   // ===== Reusable classes =====
@@ -171,27 +202,56 @@ export default function AllStores({ session }) {
   const filterItemInactive =
     "border-gray-200 dark:border-[#30363d] bg-white dark:bg-[#161b22] lg:bg-transparent text-gray-500 dark:text-[#8b949e] hover:bg-gray-100 dark:hover:bg-[#21262d]";
 
-  // ===== 5. LOADING SKELETON =====
-  if (loading && !singleStore && stores.length === 0) {
+  // ===== 5. LOADING SKELETON (IMEBORESHWA) =====
+  if (loading && !singleStore) {
     return (
       <div className="bg-white dark:bg-[#0d1117] min-h-screen flex flex-col font-sans">
         <StoresHeader showBack={true} onSearch={setSearchQuery} />
         
-        <div className="max-w-[1400px] mx-auto w-full px-2 md:px-4 pt-1 md:pt-[8px] pb-5">
-          <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-2 sm:gap-3 lg:gap-4">
-            {Array.from({ length: 10 }).map((_, i) => (
-              <div
-                key={i}
-                className="bg-white dark:bg-[#161b22] rounded-xl p-2 flex flex-col gap-2 shadow-sm border border-gray-200 dark:border-[#30363d] animate-pulse"
-              >
-                <div className="w-full aspect-square bg-gray-200 dark:bg-[#30363d] rounded-lg" />
-                <div className="h-4 bg-gray-200 dark:bg-[#30363d] rounded w-3/4" />
-                <div className="h-3 bg-gray-200 dark:bg-[#30363d] rounded w-1/2" />
+        <div className="flex flex-col lg:flex-row max-w-[1400px] mx-auto w-full px-1 md:px-4 py-2 md:py-4 pb-20 md:pb-6 lg:pb-10 gap-2 sm:gap-4 lg:gap-6 flex-1">
+          
+          {/* 🔥 SIDEBAR SKELETON (Desktop) */}
+          <aside className="hidden md:flex md:flex-col w-full lg:w-[220px] xl:w-[260px] flex-shrink-0 bg-white dark:bg-[#161b22] p-3 sm:p-4 lg:p-5 rounded-xl border border-gray-200 dark:border-[#30363d]">
+            <div className="h-6 w-24 bg-gray-200 dark:bg-[#30363d] rounded mb-4 animate-pulse"></div>
+            <div className="space-y-2">
+              {Array.from({ length: 8 }).map((_, i) => (
+                <div key={i} className="h-8 bg-gray-100 dark:bg-[#21262d] rounded-lg w-full animate-pulse"></div>
+              ))}
+            </div>
+          </aside>
+
+          {/* 🔥 MAIN CONTENT */}
+          <div className="flex-1 min-w-0">
+            
+            {/* 🔥 MOBILE CATEGORY SLIDER SKELETON */}
+            <div className="block md:hidden mb-4">
+              <div className="relative flex items-center w-full px-3 py-1 bg-white dark:bg-black border-b border-gray-200 dark:border-gray-800">
+                <div className="flex overflow-x-auto flex-1 gap-2 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden pr-12">
+                  {/* Skeleton Pills */}
+                  {Array.from({ length: 5 }).map((_, i) => (
+                    <div key={i} className="h-8 w-20 bg-gray-200 dark:bg-[#30363d] rounded-full animate-pulse shrink-0"></div>
+                  ))}
+                </div>
+                <div className="absolute right-2 w-8 h-8 bg-gray-200 dark:bg-[#30363d] rounded-full animate-pulse"></div>
               </div>
-            ))}
+            </div>
+
+            {/* GRID SKELETON */}
+            <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-2 sm:gap-3 lg:gap-4">
+              {Array.from({ length: 10 }).map((_, i) => (
+                <div
+                  key={i}
+                  className="bg-white dark:bg-[#161b22] rounded-xl p-2 flex flex-col gap-2 shadow-sm border border-gray-200 dark:border-[#30363d] animate-pulse"
+                >
+                  <div className="w-full aspect-square bg-gray-200 dark:bg-[#30363d] rounded-lg" />
+                  <div className="h-4 bg-gray-200 dark:bg-[#30363d] rounded w-3/4" />
+                  <div className="h-3 bg-gray-200 dark:bg-[#30363d] rounded w-1/2" />
+                </div>
+              ))}
+            </div>
           </div>
         </div>
-         <div className="hidden md:block"><Footer /></div>
+        <div className="hidden md:block"><Footer /></div>
       </div>
     );
   }
@@ -205,8 +265,10 @@ export default function AllStores({ session }) {
       <div className="flex flex-col lg:flex-row max-w-[1400px] mx-auto w-full px-1 md:px-4 py-2 md:py-4 pb-20 md:pb-6 lg:pb-10 gap-2 sm:gap-4 lg:gap-6 flex-1 ">
 
               {/* ===== SIDEBAR ===== */}
-        <aside className="hidden md:flex md:flex-col w-full lg:w-[220px] xl:w-[260px] flex-shrink-0 bg-white dark:bg-[#161b22] p-3 sm:p-4 lg:p-5 rounded-xl border border-gray-200 dark:border-[#30363d] lg:sticky lg:top-[90px] max-h-[calc(100vh-110px)] overflow-hidden">
-          
+<aside 
+  ref={sidebarScrollRef} // 🔥 Ongeza hii
+  className="hidden md:flex md:flex-col w-full lg:w-[220px] xl:w-[260px] flex-shrink-0 bg-white dark:bg-[#161b22] p-3 sm:p-4 lg:p-5 rounded-xl border border-gray-200 dark:border-[#30363d] lg:sticky lg:top-[90px] max-h-[calc(100vh-110px)] overflow-hidden"
+>          
           {/* Kichwa cha Filters (Hakiondoi) */}
           <div className="flex items-center gap-2.5 font-bold text-base pb-4 border-b border-gray-200 dark:border-[#30363d] mb-4 text-gray-800 dark:text-[#f0f6fc] shrink-0">
             <Filter size={16} />
@@ -215,27 +277,38 @@ export default function AllStores({ session }) {
 
           <div className="overflow-y-auto flex-1 pr-1 custom-scrollbar">
             
-            {/* Category */}
-            <div className="mb-4 lg:mb-6">
-              <h4 className="text-sm font-semibold text-gray-700 dark:text-[#f0f6fc] mb-3">Category</h4>
-              <ul className="flex flex-wrap gap-2 lg:flex-col lg:gap-1 list-none p-0 m-0">
-                <li
-                  className={`${filterItemBase} ${!filterCategory ? filterItemActive : filterItemInactive}`}
-                  onClick={() => setFilterCategory("")}
-                >
-                  All Categories
-                </li>
-                {categories.map((cat) => (
-                  <li
-                    key={cat.id}
-                    className={`${filterItemBase} ${filterCategory === cat.id ? filterItemActive : filterItemInactive}`}
-                    onClick={() => setFilterCategory(cat.id)}
-                  >
-                    {cat.name}
-                  </li>
-                ))}
-              </ul>
-            </div>
+{/* Category */}
+<div className="mb-4 lg:mb-6">
+  <h4 className="text-sm font-semibold text-gray-700 dark:text-[#f0f6fc] mb-3">Category</h4>
+  <ul className="flex flex-wrap gap-2 lg:flex-col lg:gap-1 list-none p-0 m-0">
+    <li
+      className={`${filterItemBase} ${!filterCategory ? filterItemActive : filterItemInactive}`}
+      onClick={() => {
+        // Badilisha URL kwa kuondoa categoryId na kwenda /stores
+        const params = new URLSearchParams(location.search);
+        params.delete('categoryId');
+        navigate(`/stores?${params.toString()}`); // 🔥 Nimeongeza /stores hapa
+      }}
+    >
+      All Categories
+    </li>
+
+    {categories.map((cat) => (
+      <li
+        key={cat.id}
+        className={`${filterItemBase} ${filterCategory === cat.id ? filterItemActive : filterItemInactive}`}
+        onClick={() => {
+          // Badilisha URL kwa kuweka categoryId mpya na kwenda /stores
+          const params = new URLSearchParams(location.search);
+          params.set('categoryId', cat.id);
+          navigate(`/stores?${params.toString()}`); // 🔥 Nimeongeza /stores hapa
+        }}
+      >
+        {cat.name}
+      </li>
+    ))}
+  </ul>
+</div>
 
             {/* City */}
             <div className="mb-4 lg:mb-6">
@@ -294,7 +367,7 @@ export default function AllStores({ session }) {
           
           {/* 🔥 MOBILE CATEGORY SLIDER (PILLS) */}
           <div className="block md:hidden mb-4">
-            <div className="relative flex items-center w-full px-3 py-2 bg-white dark:bg-black border-b border-gray-200 dark:border-gray-800 transition-colors duration-300">
+            <div className="relative flex items-center w-full px-3 py-1 bg-white dark:bg-black border-b border-gray-200 dark:border-gray-800 transition-colors duration-300">
               <div
                 ref={categoryScrollRef}
                 className="flex overflow-x-auto flex-1 gap-2 scroll-smooth [scrollbar-width:none] [&::-webkit-scrollbar]:hidden pr-12"
@@ -308,21 +381,28 @@ export default function AllStores({ session }) {
                 >
                   All
                 </div>
-                {categories.map((cat) => {
-                  const isActive = filterCategory === cat.id;
-                  return (
-                    <div
-                      key={cat.id}
-                      ref={(el) => { categoryRefs.current[cat.id] = el; }}
-                      onClick={() => setFilterCategory(cat.id)}
-                      className={`whitespace-nowrap shrink-0 px-4 py-2 rounded-full text-[13px] font-medium cursor-pointer transition-all duration-200 select-none border ${
-                        isActive ? 'bg-[#ff6a00] text-white border-[#ff6a00] font-semibold shadow-md' : 'bg-gray-100 dark:bg-[#1a1a2e] text-gray-800 dark:text-gray-200 border-transparent hover:bg-gray-200 dark:hover:bg-[#2a2a3e]'
-                      }`}
-                    >
-                      <span className="max-w-[120px] truncate block">{cat.name}</span>
-                    </div>
-                  );
-                })}
+
+{categories.map((cat) => {
+  const isActive = filterCategory === cat.id;
+  return (
+    <div
+      key={cat.id}
+      ref={(el) => { categoryRefs.current[cat.id] = el; }}
+      onClick={() => {
+        // 1. Badilisha URL na uondoe storeId kwa kwenda /stores
+        const params = new URLSearchParams(location.search);
+        params.set('categoryId', cat.id);
+        navigate(`/stores?${params.toString()}`); // 🔥 Nimeongeza /stores hapa
+      }}
+      className={`whitespace-nowrap shrink-0 px-4 py-2 rounded-full text-[13px] font-medium cursor-pointer transition-all duration-200 select-none border ${
+        isActive ? 'bg-[#ff6a00] text-white border-[#ff6a00] font-semibold shadow-md' : 'bg-gray-100 dark:bg-[#1a1a2e] text-gray-800 dark:text-gray-200 border-transparent hover:bg-gray-200 dark:hover:bg-[#2a2a3e]'
+      }`}
+    >
+      <span className="max-w-[120px] truncate block">{cat.name}</span>
+    </div>
+  );
+})}
+
               </div>
               <button 
                 onClick={() => setIsCategoryDialogOpen(true)}
@@ -422,26 +502,33 @@ export default function AllStores({ session }) {
                 <span className="truncate pr-4">All</span>
                 {!filterCategory && <Check size={18} className="text-[#ff6a00] shrink-0" />}
               </div>
-              {categories.map((cat) => {
-                const isActive = filterCategory === cat.id;
-                return (
-                  <div
-                    key={cat.id}
-                    onClick={() => {
-                      setFilterCategory(cat.id);
-                      setIsCategoryDialogOpen(false);
-                    }}
-                    className={`flex items-center justify-between px-4 py-3.5 mb-1.5 rounded-xl cursor-pointer transition-colors ${
-                      isActive 
-                        ? 'bg-orange-50 dark:bg-orange-500/10 text-[#ff6a00] font-bold' 
-                        : 'text-gray-700 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-[#1a1a2e]'
-                    }`}
-                  >
-                    <span className="truncate pr-4">{cat.name}</span>
-                    {isActive && <Check size={18} className="text-[#ff6a00] shrink-0" />}
-                  </div>
-                );
-              })}
+
+{categories.map((cat) => {
+  const isActive = filterCategory === cat.id;
+  return (
+    <div
+      key={cat.id}
+      onClick={() => {
+        // 1. Badilisha URL na uondoe storeId kwa kwenda /stores
+        const params = new URLSearchParams(location.search);
+        params.set('categoryId', cat.id);
+        navigate(`/stores?${params.toString()}`); // 🔥 Nimeongeza /stores hapa
+        
+        // 2. Funga dialog
+        setIsCategoryDialogOpen(false);
+      }}
+      className={`flex items-center justify-between px-4 py-3.5 mb-1.5 rounded-xl cursor-pointer transition-colors ${
+        isActive 
+          ? 'bg-orange-50 dark:bg-orange-500/10 text-[#ff6a00] font-bold' 
+          : 'text-gray-700 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-[#1a1a2e]'
+      }`}
+    >
+      <span className="truncate pr-4">{cat.name}</span>
+      {isActive && <Check size={18} className="text-[#ff6a00] shrink-0" />}
+    </div>
+  );
+})}
+
             </div>
           </div>
         </div>

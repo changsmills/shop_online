@@ -484,10 +484,24 @@ class ProductMedia(models.Model):
 
 # --- ORDER ---
 class Order(models.Model):
+    # 🔥 1. ONGEZA CHOICES ZA STATUS (Hii inasaidia kuzuia makosa ya kuweka status isiyo sahihi)
+    STATUS_CHOICES = [
+        ('pending', 'Pending'),
+        ('received', 'Received'),
+        ('processing', 'Processing'),
+        ('shipped', 'Shipped'),
+        ('delivered', 'Delivered'),
+        ('cancelled', 'Cancelled'),
+        ('refunded', 'Refunded'),
+    ]
+
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
     customer = models.ForeignKey(Profile, on_delete=models.SET_NULL, null=True, blank=True, related_name='orders')
     store_id = models.UUIDField()
-    status = models.CharField(max_length=50)
+    
+    # 🔥 2. BADILISHA STATUS IWE NA CHOICES
+    status = models.CharField(max_length=50, choices=STATUS_CHOICES, default='pending')
+    
     order_number = models.CharField(max_length=50, unique=True)
     customer_location = models.TextField(blank=True, null=True)
     customer_feedback = models.TextField(blank=True, null=True)
@@ -505,8 +519,28 @@ class Order(models.Model):
     fiscal_year = models.CharField(max_length=20, blank=True, null=True)
     month_year = models.CharField(max_length=20, blank=True, null=True)
 
+    # 🔥 3. ONGEZA FIELDS ZA CANCELLATION
+    cancelled_at = models.DateTimeField(null=True, blank=True) # Lini ilifutwa
+    cancelled_by = models.ForeignKey(
+        Profile, 
+        on_delete=models.SET_NULL, 
+        null=True, 
+        blank=True, 
+        related_name='cancelled_orders' # Nani alifuta (Mteja au Supplier)
+    )
+    cancellation_reason = models.TextField(blank=True, null=True) # Kwa nini ilifutwa
+
     class Meta:
         db_table = 'orders'
+        
+        # 🔥 4. ONGEZA INDEXES KWA AJILI YA UTENDAJI (PERFORMANCE)
+        indexes = [
+            models.Index(fields=['status']),
+            models.Index(fields=['-created_at']),
+            models.Index(fields=['customer', 'status']),
+            models.Index(fields=['store_id', 'status']),
+            models.Index(fields=['order_number']),
+        ]
 
     def __str__(self):
         return self.order_number or str(self.id)
@@ -533,7 +567,6 @@ class OrderItem(models.Model):
 
     def __str__(self):
         return f"{self.quantity} x {self.product_name or 'Bidhaa'}"
-
 
 # --- MESSAGE ---
 class Message(models.Model):

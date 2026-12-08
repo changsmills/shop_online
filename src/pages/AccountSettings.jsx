@@ -12,7 +12,7 @@ import UserTools from '../components/UserTools';
 import { useTranslation } from 'react-i18next';
 import { useLanguage } from '../context/LanguageContext.jsx';
 import toast from 'react-hot-toast';
-import { useQuery, useQueryClient } from '@tanstack/react-query'; // 1. Ingiza hooks
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 
 // ==========================================
 // 2. FUNCTION YA KUCHUKUA DATA (Profile + Store)
@@ -21,11 +21,9 @@ const fetchAccountData = async () => {
   const token = localStorage.getItem('access_token');
   if (!token) throw new Error("No token");
 
-  // Pata profile
   const profileRes = await api.get('/profile/');
   const profile = profileRes.data;
 
-  // Pata duka (kama yupo)
   let userStoreId = null;
   try {
     const storesRes = await api.get('/stores/', { params: { owner: profile.id } });
@@ -46,10 +44,9 @@ const AccountSettings = () => {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
 
-  // --- STATE ZA SIDEBAR NA DATA ---
   const [isExpanded, setIsExpanded] = useState(false);
+  const [searchQuery, setSearchQuery] = useState(""); // 🔥 State ya Search
 
-  // --- STATE ZA EDIT PROFILE MODAL ---
   const [isEditingProfile, setIsEditingProfile] = useState(false);
   const [fullName, setFullName] = useState('');
   const [username, setUsername] = useState('');
@@ -58,12 +55,10 @@ const AccountSettings = () => {
   const [avatarPreview, setAvatarPreview] = useState(null);
   const [profileSaving, setProfileSaving] = useState(false);
 
-  // --- STATE ZA EMAIL UPDATE ---
   const [isEditingEmail, setIsEditingEmail] = useState(false);
   const [newEmail, setNewEmail] = useState('');
   const [emailLoading, setEmailLoading] = useState(false);
 
-  // --- STATE ZA PASSWORD UPDATE ---
   const [isEditingPassword, setIsEditingPassword] = useState(false);
   const [currentPassword, setCurrentPassword] = useState('');
   const [newPassword, setNewPassword] = useState('');
@@ -71,9 +66,6 @@ const AccountSettings = () => {
   const [showCurrentPassword, setShowCurrentPassword] = useState(false);
   const [passwordLoading, setPasswordLoading] = useState(false);
 
-  // =======================================================
-  // 3. TUMIA useQuery
-  // =======================================================
   const { 
     data: accountData, 
     isLoading: loading, 
@@ -81,14 +73,13 @@ const AccountSettings = () => {
   } = useQuery({
     queryKey: ['accountSettings'],
     queryFn: fetchAccountData,
-    staleTime: 1000 * 60 * 5, // Cache kwa dakika 5
-    retry: false, // Usijaribu tena mara nyingi kama token haipo
+    staleTime: 1000 * 60 * 5,
+    retry: false,
   });
 
   const profile = accountData?.profile || null;
   const userStoreId = accountData?.userStoreId || null;
 
-  // Weka data kwenye states za form pale data inapokuja
   useEffect(() => {
     if (profile) {
       setFullName(profile.full_name || '');
@@ -97,7 +88,6 @@ const AccountSettings = () => {
     }
   }, [profile]);
 
-  // Kama hana token, mpeleke login
   useEffect(() => {
     if (error?.message === "No token") {
       navigate('/dashboard/login');
@@ -106,7 +96,6 @@ const AccountSettings = () => {
     }
   }, [error, navigate]);
 
-  // --- 2. HANDLE AVATAR FILE SELECTION ---
   const handleAvatarChange = (e) => {
     const file = e.target.files[0];
     if (file) {
@@ -123,9 +112,6 @@ const AccountSettings = () => {
     }
   };
 
-  // =======================================================
-  // 4. UPDATE PROFILE (Picha na Maelezo)
-  // =======================================================
   const handleUpdateProfile = async () => {
     if (!fullName.trim()) {
       toast.error('Tafadhali weka jina lako kamili');
@@ -154,7 +140,6 @@ const AccountSettings = () => {
         setAvatarPreview(null);
       }
       
-      // Sasisha data ya profile kwenye cache
       queryClient.invalidateQueries({ queryKey: ['accountSettings'] });
     } catch (error) {
       console.error('Profile update error:', error.response?.data || error.message);
@@ -164,7 +149,6 @@ const AccountSettings = () => {
     }
   };
 
-  // --- 5. UPDATE EMAIL ---
   const handleUpdateEmail = async () => {
     if (!newEmail.trim()) {
       toast.error('Tafadhali weka email mpya');
@@ -188,7 +172,6 @@ const AccountSettings = () => {
     }
   };
 
-  // --- 6. UPDATE PASSWORD ---
   const handleUpdatePassword = async () => {
     if (!currentPassword.trim()) {
       toast.error('Tafadhali weka password yako ya sasa');
@@ -224,7 +207,6 @@ const AccountSettings = () => {
     }
   };
 
-  // --- 7. RESET PASSWORD ---
   const handlePasswordReset = async () => {
     try {
       await api.post('/api/password-reset/', { email: profile?.email });
@@ -234,7 +216,6 @@ const AccountSettings = () => {
     }
   };
 
-  // --- 8. DELETE ACCOUNT ---
   const handleDeleteAccount = async () => {
     const confirm = window.confirm('Je, una uhakika unataka kufuta akaunti yako? Hatua hii haiwezi kubadilishwa!');
     if (!confirm) return;
@@ -264,6 +245,17 @@ const AccountSettings = () => {
     }
   };
 
+  const handleSignOut = () => {
+    localStorage.removeItem('access_token');
+    localStorage.removeItem('refresh_token');
+    queryClient.clear();
+    navigate('/');
+    toast.success('Umefanikiwa kutoka!');
+  };
+
+  // ==========================================
+  // 🔥 DATA YA MENU NA HELP LINKS
+  // ==========================================
   const helpfulLinks = [
     { icon: <HelpCircle size={18} />, title: 'Help Center', path: '/help-center' },
     { icon: <FileText size={18} />, title: 'Tutorials', path: '/tutorials' },
@@ -278,15 +270,21 @@ const AccountSettings = () => {
     { icon: <Store size={18} />, title: 'Sell on Skyfall', path: '/dashboard/seller' },
   ];
 
-  const handleSignOut = () => {
-    localStorage.removeItem('access_token');
-    localStorage.removeItem('refresh_token');
-    queryClient.clear(); // Futa cache yote
-    navigate('/');
-    toast.success('Umefanikiwa kutoka!');
-  };
+  // 🔥 LOGIC YA KUCHUJA (SEARCH FILTER)
+  const filteredHelpfulLinks = helpfulLinks.filter(link => 
+    link.title.toLowerCase().includes(searchQuery.toLowerCase())
+  );
 
-  // ===== LOADING SKELETON =====
+  const showAccountInfo = "account information".includes(searchQuery.toLowerCase()) || 
+                          "profile".includes(searchQuery.toLowerCase()) || 
+                          "email".includes(searchQuery.toLowerCase()) ||
+                          "language".includes(searchQuery.toLowerCase());
+                          
+  const showAccountSecurity = "account security".includes(searchQuery.toLowerCase()) || 
+                              "password".includes(searchQuery.toLowerCase()) || 
+                              "delete".includes(searchQuery.toLowerCase()) ||
+                              "forgot".includes(searchQuery.toLowerCase());
+
   if (loading) {
     return (
       <div className="flex flex-col h-screen w-full overflow-hidden font-sans bg-white dark:bg-black">
@@ -304,7 +302,6 @@ const AccountSettings = () => {
     );
   }
 
-  // Kama data haipo kabisa (mfano, kosa la mtandao)
   if (!profile) return null;
 
   return (
@@ -312,7 +309,7 @@ const AccountSettings = () => {
 
       {/* ===== HEADER ===== */}
       <header className="h-[60px] bg-white dark:bg-[#0a0a0a] border-b border-gray-200 dark:border-[#1f1f1f] flex items-center justify-between px-3 md:px-5 z-[100] flex-shrink-0 relative">
-        <div className="flex items-center gap-3 md:gap-5">
+        <div className="flex items-center gap-3 md:gap-5 flex-1">
           <button
             className="md:hidden flex items-center justify-center bg-transparent border-none cursor-pointer text-[#ff5722] p-1"
             onClick={() => navigate(-1)}
@@ -333,13 +330,21 @@ const AccountSettings = () => {
             Skyfall
           </Link>
 
-          <div className="hidden md:flex bg-gray-100 dark:bg-[#111] items-center px-3.5 py-1.5 rounded-full w-[280px] text-gray-500 dark:text-[#b0b0b0] border dark:border-[#1f1f1f]">
-            <Search size={16} className="text-gray-400 dark:text-slate-500" />
+          {/* 🔥 SEARCH BAR INAYOFANYA KAZI */}
+          <div className="flex-1 flex items-center bg-gray-100 dark:bg-[#111] px-3.5 py-1.5 rounded-full ml-2 md:ml-4 max-w-md text-gray-500 dark:text-[#b0b0b0] border dark:border-[#1f1f1f]">
+            <Search size={16} className="text-gray-400 dark:text-slate-500 shrink-0" />
             <input
               type="text"
-              placeholder="Search in cart..."
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              placeholder="Search settings..."
               className="bg-transparent border-none outline-none ml-2.5 text-sm w-full text-gray-900 dark:text-white placeholder:text-gray-400 dark:placeholder:text-[#6b7280]"
             />
+            {searchQuery && (
+              <button onClick={() => setSearchQuery("")} className="text-gray-400 hover:text-gray-600">
+                <X size={16} />
+              </button>
+            )}
           </div>
         </div>
 
@@ -351,7 +356,6 @@ const AccountSettings = () => {
 
       <div className="flex flex-1 overflow-hidden relative w-full">
 
-        {/* ===== SETTINGS CONTENT ===== */}
         <div className="flex-1 bg-gray-50 dark:bg-black px-3 md:px-6 pt-4 md:pt-6 pb-[80px] md:pb-6 overflow-y-auto min-w-0 w-full mt-0 md:mt-[50px] [scrollbar-width:thin] [scrollbar-color:#ff6a00_#f1f1f1] dark:[scrollbar-color:#333_#111] [&::-webkit-scrollbar]:w-1.5 [&::-webkit-scrollbar-track]:bg-gray-100 dark:[&::-webkit-scrollbar-track]:bg-[#111] [&::-webkit-scrollbar-track]:rounded-full [&::-webkit-scrollbar-thumb]:bg-[#ff6a00] [&::-webkit-scrollbar-thumb]:rounded-full">
           <div className="max-w-[1000px] lg:max-w-[1200px] mx-auto">
 
@@ -391,197 +395,210 @@ const AccountSettings = () => {
             <div className="grid grid-cols-1 md:grid-cols-2 gap-3 md:gap-5">
 
               {/* ACCOUNT INFORMATION */}
-              <div className="bg-white dark:bg-[#111] rounded-xl p-4 md:p-6 mb-5 shadow-sm dark:shadow-black/60 border dark:border-[#1f1f1f] hover:-translate-y-0.5 hover:shadow-[0_4px_12px_rgba(0,0,0,0.08)] transition-all duration-200">
-                <h3 className="text-sm md:text-base font-bold mb-4 flex items-center gap-2 text-gray-700 dark:text-white">
-                  <User size={18} /> Account information
-                </h3>
-                <ul className="list-none p-0 m-0">
-                  <li
-                    className="flex items-center justify-between px-3 py-2.5 md:px-3.5 md:py-3 rounded-lg transition-colors cursor-pointer text-sm text-gray-700 dark:text-[#b0b0b0] hover:bg-gray-50 dark:hover:bg-[#1a1a1a] hover:text-[#ff6a00]"
-                    onClick={() => setIsEditingProfile(true)}
-                  >
-                    <span>My profile</span> <ChevronRight size={14} className="text-gray-300 dark:text-slate-600" />
-                  </li>
+              {showAccountInfo && (
+                <div className="bg-white dark:bg-[#111] rounded-xl p-4 md:p-6 mb-5 shadow-sm dark:shadow-black/60 border dark:border-[#1f1f1f] hover:-translate-y-0.5 hover:shadow-[0_4px_12px_rgba(0,0,0,0.08)] transition-all duration-200">
+                  <h3 className="text-sm md:text-base font-bold mb-4 flex items-center gap-2 text-gray-700 dark:text-white">
+                    <User size={18} /> Account information
+                  </h3>
+                  <ul className="list-none p-0 m-0">
+                    <li
+                      className="flex items-center justify-between px-3 py-2.5 md:px-3.5 md:py-3 rounded-lg transition-colors cursor-pointer text-sm text-gray-700 dark:text-[#b0b0b0] hover:bg-gray-50 dark:hover:bg-[#1a1a1a] hover:text-[#ff6a00]"
+                      onClick={() => setIsEditingProfile(true)}
+                    >
+                      <span>My profile</span> <ChevronRight size={14} className="text-gray-300 dark:text-slate-600" />
+                    </li>
 
-                  <li
-                    className="flex items-center justify-between px-3 py-2.5 md:px-3.5 md:py-3 rounded-lg transition-colors cursor-pointer text-sm text-gray-700 dark:text-[#b0b0b0] hover:bg-gray-50 dark:hover:bg-[#1a1a1a] hover:text-[#ff6a00]"
-                    onClick={() => setIsEditingEmail(!isEditingEmail)}
-                  >
-                    <span>Change email</span>
-                    <span className="text-xs md:text-[13px] text-gray-500 dark:text-[#6b7280] flex items-center gap-1.5">{profile?.email}</span>
-                  </li>
+                    <li
+                      className="flex items-center justify-between px-3 py-2.5 md:px-3.5 md:py-3 rounded-lg transition-colors cursor-pointer text-sm text-gray-700 dark:text-[#b0b0b0] hover:bg-gray-50 dark:hover:bg-[#1a1a1a] hover:text-[#ff6a00]"
+                      onClick={() => setIsEditingEmail(!isEditingEmail)}
+                    >
+                      <span>Change email</span>
+                      <span className="text-xs md:text-[13px] text-gray-500 dark:text-[#6b7280] flex items-center gap-1.5">{profile?.email}</span>
+                    </li>
 
-                  <li className="flex items-center justify-between px-3 py-2.5 md:px-3.5 md:py-3 rounded-lg text-sm text-gray-700 dark:text-[#b0b0b0]">
-                    <span>{t('language')}</span>
-                    <div className="flex gap-1.5">
-                      <button
-                        className={`px-3 py-1 rounded-md text-xs font-medium cursor-pointer border transition-all ${
-                          language === 'en'
-                            ? 'bg-[#ff6a00] text-white border-[#ff6a00]'
-                            : 'bg-transparent text-gray-500 dark:text-[#b0b0b0] border-gray-200 dark:border-[#333] hover:bg-gray-100 dark:hover:bg-[#1a1a1a]'
-                        }`}
-                        onClick={() => changeLanguage('en')}
-                      >
-                        EN
-                      </button>
-                      <button
-                        className={`px-3 py-1 rounded-md text-xs font-medium cursor-pointer border transition-all ${
-                          language === 'sw'
-                            ? 'bg-[#ff6a00] text-white border-[#ff6a00]'
-                            : 'bg-transparent text-gray-500 dark:text-[#b0b0b0] border-gray-200 dark:border-[#333] hover:bg-gray-100 dark:hover:bg-[#1a1a1a]'
-                        }`}
-                        onClick={() => changeLanguage('sw')}
-                      >
-                        SW
-                      </button>
-                    </div>
-                  </li>
-                </ul>
-
-                {isEditingEmail && (
-                  <div className="mt-3 flex flex-col gap-2.5 p-3 bg-gray-50 dark:bg-[#0a0a0a] rounded-lg border border-gray-200 dark:border-[#1f1f1f]">
-                    <input
-                      type="email"
-                      placeholder="Andika email mpya"
-                      value={newEmail}
-                      onChange={(e) => setNewEmail(e.target.value)}
-                      className="w-full px-3 py-2.5 rounded-lg border border-gray-300 dark:border-[#333] text-sm bg-white dark:bg-[#0a0a0a] text-gray-900 dark:text-white placeholder:text-gray-400 dark:placeholder:text-[#6b7280] focus:outline-none focus:border-[#ff6a00]"
-                      autoFocus
-                    />
-                    <div className="flex gap-2 justify-end">
-                      <button
-                        className="px-4 py-2 bg-gray-100 dark:bg-[#1a1a1a] border border-gray-300 dark:border-[#333] rounded-lg text-xs font-medium text-gray-700 dark:text-white hover:bg-gray-200 dark:hover:bg-[#333] transition-colors cursor-pointer"
-                        onClick={() => { setIsEditingEmail(false); setNewEmail(''); }}
-                      >
-                        Cancel
-                      </button>
-                      <button
-                        className="px-4 py-2 bg-[#ff6a00] hover:bg-[#e55a00] text-white rounded-md text-xs font-semibold cursor-pointer transition-colors disabled:opacity-70"
-                        onClick={handleUpdateEmail}
-                        disabled={emailLoading}
-                      >
-                        {emailLoading ? 'Saving...' : 'Save'}
-                      </button>
-                    </div>
-                  </div>
-                )}
-              </div>
-
-              {/* ACCOUNT SECURITY */}
-              <div className="bg-white dark:bg-[#111] rounded-xl p-4 md:p-6 mb-5 shadow-sm dark:shadow-black/60 border dark:border-[#1f1f1f] hover:-translate-y-0.5 hover:shadow-[0_4px_12px_rgba(0,0,0,0.08)] transition-all duration-200">
-                <h3 className="text-sm md:text-base font-bold mb-4 flex items-center gap-2 text-gray-700 dark:text-white">
-                  <Settings size={18} /> Account security
-                </h3>
-                <ul className="list-none p-0 m-0">
-                  <li
-                    className="flex items-center justify-between px-3 py-2.5 md:px-3.5 md:py-3 rounded-lg transition-colors cursor-pointer text-sm text-gray-700 dark:text-[#b0b0b0] hover:bg-gray-50 dark:hover:bg-[#1a1a1a] hover:text-[#ff6a00]"
-                    onClick={() => setIsEditingPassword(!isEditingPassword)}
-                  >
-                    <span>Change password</span> <ChevronRight size={14} className="text-gray-300 dark:text-slate-600" />
-                  </li>
-
-                  {isEditingPassword && (
-                    <div className="mt-3 flex flex-col gap-2.5 p-3 bg-gray-50 dark:bg-[#0a0a0a] rounded-lg border border-gray-200 dark:border-[#1f1f1f]">
-                      <div className="relative">
-                        <input
-                          type={showCurrentPassword ? "text" : "password"}
-                          placeholder="Password ya sasa"
-                          value={currentPassword}
-                          onChange={(e) => setCurrentPassword(e.target.value)}
-                          className="w-full px-3 py-2.5 pr-10 rounded-lg border border-gray-300 dark:border-[#333] text-sm bg-white dark:bg-[#0a0a0a] text-gray-900 dark:text-white focus:outline-none focus:border-[#ff6a00]"
-                        />
+                    <li className="flex items-center justify-between px-3 py-2.5 md:px-3.5 md:py-3 rounded-lg text-sm text-gray-700 dark:text-[#b0b0b0]">
+                      <span>{t('language')}</span>
+                      <div className="flex gap-1.5">
                         <button
-                          type="button"
-                          className="absolute right-2.5 top-1/2 -translate-y-1/2 bg-transparent border-none cursor-pointer text-gray-400 p-0 flex items-center"
-                          onClick={() => setShowCurrentPassword(!showCurrentPassword)}
+                          className={`px-3 py-1 rounded-md text-xs font-medium cursor-pointer border transition-all ${
+                            language === 'en'
+                              ? 'bg-[#ff6a00] text-white border-[#ff6a00]'
+                              : 'bg-transparent text-gray-500 dark:text-[#b0b0b0] border-gray-200 dark:border-[#333] hover:bg-gray-100 dark:hover:bg-[#1a1a1a]'
+                          }`}
+                          onClick={() => changeLanguage('en')}
                         >
-                          {showCurrentPassword ? <EyeOff size={16} /> : <Eye size={16} />}
+                          EN
+                        </button>
+                        <button
+                          className={`px-3 py-1 rounded-md text-xs font-medium cursor-pointer border transition-all ${
+                            language === 'sw'
+                              ? 'bg-[#ff6a00] text-white border-[#ff6a00]'
+                              : 'bg-transparent text-gray-500 dark:text-[#b0b0b0] border-gray-200 dark:border-[#333] hover:bg-gray-100 dark:hover:bg-[#1a1a1a]'
+                          }`}
+                          onClick={() => changeLanguage('sw')}
+                        >
+                          SW
                         </button>
                       </div>
+                    </li>
+                  </ul>
+
+                  {isEditingEmail && (
+                    <div className="mt-3 flex flex-col gap-2.5 p-3 bg-gray-50 dark:bg-[#0a0a0a] rounded-lg border border-gray-200 dark:border-[#1f1f1f]">
                       <input
-                        type={showNewPassword ? "text" : "password"}
-                        placeholder="Password mpya (min 6)"
-                        value={newPassword}
-                        onChange={(e) => setNewPassword(e.target.value)}
-                        className="w-full px-3 py-2.5 rounded-lg border border-gray-300 dark:border-[#333] text-sm bg-white dark:bg-[#0a0a0a] text-gray-900 dark:text-white focus:outline-none focus:border-[#ff6a00]"
-                      />
-                      <input
-                        type="password"
-                        placeholder="Thibitisha password mpya"
-                        value={confirmPassword}
-                        onChange={(e) => setConfirmPassword(e.target.value)}
-                        className="w-full px-3 py-2.5 rounded-lg border border-gray-300 dark:border-[#333] text-sm bg-white dark:bg-[#0a0a0a] text-gray-900 dark:text-white focus:outline-none focus:border-[#ff6a00]"
+                        type="email"
+                        placeholder="Andika email mpya"
+                        value={newEmail}
+                        onChange={(e) => setNewEmail(e.target.value)}
+                        className="w-full px-3 py-2.5 rounded-lg border border-gray-300 dark:border-[#333] text-sm bg-white dark:bg-[#0a0a0a] text-gray-900 dark:text-white placeholder:text-gray-400 dark:placeholder:text-[#6b7280] focus:outline-none focus:border-[#ff6a00]"
+                        autoFocus
                       />
                       <div className="flex gap-2 justify-end">
                         <button
                           className="px-4 py-2 bg-gray-100 dark:bg-[#1a1a1a] border border-gray-300 dark:border-[#333] rounded-lg text-xs font-medium text-gray-700 dark:text-white hover:bg-gray-200 dark:hover:bg-[#333] transition-colors cursor-pointer"
-                          onClick={() => { setIsEditingPassword(false); setCurrentPassword(''); setNewPassword(''); setConfirmPassword(''); }}
+                          onClick={() => { setIsEditingEmail(false); setNewEmail(''); }}
                         >
                           Cancel
                         </button>
                         <button
                           className="px-4 py-2 bg-[#ff6a00] hover:bg-[#e55a00] text-white rounded-md text-xs font-semibold cursor-pointer transition-colors disabled:opacity-70"
-                          onClick={handleUpdatePassword}
-                          disabled={passwordLoading}
+                          onClick={handleUpdateEmail}
+                          disabled={emailLoading}
                         >
-                          {passwordLoading ? 'Updating...' : 'Update Password'}
+                          {emailLoading ? 'Saving...' : 'Save'}
                         </button>
                       </div>
                     </div>
                   )}
+                </div>
+              )}
 
-                  <li
-                    className="flex items-center justify-between px-3 py-2.5 md:px-3.5 md:py-3 rounded-lg transition-colors cursor-pointer text-sm text-gray-700 dark:text-[#b0b0b0] hover:bg-gray-50 dark:hover:bg-[#1a1a1a] hover:text-[#ff6a00]"
-                    onClick={handlePasswordReset}
-                  >
-                    <span>Forgot password?</span> <ChevronRight size={14} className="text-gray-300 dark:text-slate-600" />
-                  </li>
+              {/* ACCOUNT SECURITY */}
+              {showAccountSecurity && (
+                <div className="bg-white dark:bg-[#111] rounded-xl p-4 md:p-6 mb-5 shadow-sm dark:shadow-black/60 border dark:border-[#1f1f1f] hover:-translate-y-0.5 hover:shadow-[0_4px_12px_rgba(0,0,0,0.08)] transition-all duration-200">
+                  <h3 className="text-sm md:text-base font-bold mb-4 flex items-center gap-2 text-gray-700 dark:text-white">
+                    <Settings size={18} /> Account security
+                  </h3>
+                  <ul className="list-none p-0 m-0">
+                    <li
+                      className="flex items-center justify-between px-3 py-2.5 md:px-3.5 md:py-3 rounded-lg transition-colors cursor-pointer text-sm text-gray-700 dark:text-[#b0b0b0] hover:bg-gray-50 dark:hover:bg-[#1a1a1a] hover:text-[#ff6a00]"
+                      onClick={() => setIsEditingPassword(!isEditingPassword)}
+                    >
+                      <span>Change password</span> <ChevronRight size={14} className="text-gray-300 dark:text-slate-600" />
+                    </li>
 
-                  <li
-                    className="flex items-center justify-between px-3 py-2.5 md:px-3.5 md:py-3 rounded-lg transition-colors cursor-pointer text-sm text-red-500 dark:text-[#f87171] hover:bg-red-50 dark:hover:bg-[#2d1a1a]"
-                    onClick={handleDeleteAccount}
-                  >
-                    <span>Delete account</span> <ChevronRight size={14} className="text-gray-300 dark:text-slate-600" />
-                  </li>
-                </ul>
-              </div>
+                    {isEditingPassword && (
+                      <div className="mt-3 flex flex-col gap-2.5 p-3 bg-gray-50 dark:bg-[#0a0a0a] rounded-lg border border-gray-200 dark:border-[#1f1f1f]">
+                        <div className="relative">
+                          <input
+                            type={showCurrentPassword ? "text" : "password"}
+                            placeholder="Password ya sasa"
+                            value={currentPassword}
+                            onChange={(e) => setCurrentPassword(e.target.value)}
+                            className="w-full px-3 py-2.5 pr-10 rounded-lg border border-gray-300 dark:border-[#333] text-sm bg-white dark:bg-[#0a0a0a] text-gray-900 dark:text-white focus:outline-none focus:border-[#ff6a00]"
+                          />
+                          <button
+                            type="button"
+                            className="absolute right-2.5 top-1/2 -translate-y-1/2 bg-transparent border-none cursor-pointer text-gray-400 p-0 flex items-center"
+                            onClick={() => setShowCurrentPassword(!showCurrentPassword)}
+                          >
+                            {showCurrentPassword ? <EyeOff size={16} /> : <Eye size={16} />}
+                          </button>
+                        </div>
+                        <input
+                          type={showNewPassword ? "text" : "password"}
+                          placeholder="Password mpya (min 6)"
+                          value={newPassword}
+                          onChange={(e) => setNewPassword(e.target.value)}
+                          className="w-full px-3 py-2.5 rounded-lg border border-gray-300 dark:border-[#333] text-sm bg-white dark:bg-[#0a0a0a] text-gray-900 dark:text-white focus:outline-none focus:border-[#ff6a00]"
+                        />
+                        <input
+                          type="password"
+                          placeholder="Thibitisha password mpya"
+                          value={confirmPassword}
+                          onChange={(e) => setConfirmPassword(e.target.value)}
+                          className="w-full px-3 py-2.5 rounded-lg border border-gray-300 dark:border-[#333] text-sm bg-white dark:bg-[#0a0a0a] text-gray-900 dark:text-white focus:outline-none focus:border-[#ff6a00]"
+                        />
+                        <div className="flex gap-2 justify-end">
+                          <button
+                            className="px-4 py-2 bg-gray-100 dark:bg-[#1a1a1a] border border-gray-300 dark:border-[#333] rounded-lg text-xs font-medium text-gray-700 dark:text-white hover:bg-gray-200 dark:hover:bg-[#333] transition-colors cursor-pointer"
+                            onClick={() => { setIsEditingPassword(false); setCurrentPassword(''); setNewPassword(''); setConfirmPassword(''); }}
+                          >
+                            Cancel
+                          </button>
+                          <button
+                            className="px-4 py-2 bg-[#ff6a00] hover:bg-[#e55a00] text-white rounded-md text-xs font-semibold cursor-pointer transition-colors disabled:opacity-70"
+                            onClick={handleUpdatePassword}
+                            disabled={passwordLoading}
+                          >
+                            {passwordLoading ? 'Updating...' : 'Update Password'}
+                          </button>
+                        </div>
+                      </div>
+                    )}
+
+                    <li
+                      className="flex items-center justify-between px-3 py-2.5 md:px-3.5 md:py-3 rounded-lg transition-colors cursor-pointer text-sm text-gray-700 dark:text-[#b0b0b0] hover:bg-gray-50 dark:hover:bg-[#1a1a1a] hover:text-[#ff6a00]"
+                      onClick={handlePasswordReset}
+                    >
+                      <span>Forgot password?</span> <ChevronRight size={14} className="text-gray-300 dark:text-slate-600" />
+                    </li>
+
+                    <li
+                      className="flex items-center justify-between px-3 py-2.5 md:px-3.5 md:py-3 rounded-lg transition-colors cursor-pointer text-sm text-red-500 dark:text-[#f87171] hover:bg-red-50 dark:hover:bg-[#2d1a1a]"
+                      onClick={handleDeleteAccount}
+                    >
+                      <span>Delete account</span> <ChevronRight size={14} className="text-gray-300 dark:text-slate-600" />
+                    </li>
+                  </ul>
+                </div>
+              )}
             </div>
 
-            {/* ===== HELPFUL LINKS ===== */}
-            <div className="mt-8">
-              <h3 className="text-sm md:text-base font-bold mb-4 text-gray-700 dark:text-white">
-                Help & Information
-              </h3>
-              <div className="grid grid-cols-1 md:grid-cols-[repeat(auto-fill,minmax(240px,1fr))] gap-2 md:gap-2.5">
-                {helpfulLinks.map((link, index) => (
-                  <div
-                    key={index}
-                    className="flex items-center gap-3 px-4 py-3 bg-white dark:bg-[#111] rounded-[10px] border border-gray-200 dark:border-[#1f1f1f] cursor-pointer transition-all hover:translate-x-[3px] hover:border-[#ff6a00]"
-                    onClick={() => link.path === '/dashboard/seller' ? handleSellNavigation() : navigate(link.path)}
-                  >
-                    <div className="w-8 h-8 rounded-full bg-orange-50 dark:bg-[#1a1a1a] flex items-center justify-center text-[#ff6a00] flex-shrink-0">
-                      {link.icon}
+            {/* ===== HELPFUL LINKS (INACHUJWA) ===== */}
+            {filteredHelpfulLinks.length > 0 && (
+              <div className="mt-8">
+                <h3 className="text-sm md:text-base font-bold mb-4 text-gray-700 dark:text-white">
+                  Help & Information
+                </h3>
+                <div className="grid grid-cols-1 md:grid-cols-[repeat(auto-fill,minmax(240px,1fr))] gap-2 md:gap-2.5">
+                  {filteredHelpfulLinks.map((link, index) => (
+                    <div
+                      key={index}
+                      className="flex items-center gap-3 px-4 py-3 bg-white dark:bg-[#111] rounded-[10px] border border-gray-200 dark:border-[#1f1f1f] cursor-pointer transition-all hover:translate-x-[3px] hover:border-[#ff6a00]"
+                      onClick={() => link.path === '/dashboard/seller' ? handleSellNavigation() : navigate(link.path)}
+                    >
+                      <div className="w-8 h-8 rounded-full bg-orange-50 dark:bg-[#1a1a1a] flex items-center justify-center text-[#ff6a00] flex-shrink-0">
+                        {link.icon}
+                      </div>
+                      <span className="text-sm font-medium text-gray-800 dark:text-white flex-1">{link.title}</span>
+                      <ChevronRight size={14} className="text-gray-300 dark:text-slate-600 ml-auto" />
                     </div>
-                    <span className="text-sm font-medium text-gray-800 dark:text-white flex-1">{link.title}</span>
-                    <ChevronRight size={14} className="text-gray-300 dark:text-slate-600 ml-auto" />
-                  </div>
-                ))}
+                  ))}
+                </div>
               </div>
+            )}
 
-              <div className="mt-6">
-                <button
-                  className="flex items-center justify-center gap-3 px-5 py-3.5 bg-white dark:bg-[#111] border border-[#ff4d4f] dark:border-[#f87171] rounded-xl text-[#ff4d4f] dark:text-[#f87171] font-semibold text-sm cursor-pointer transition-all hover:bg-[#ff4d4f] hover:text-white dark:hover:bg-[#dc2626] w-full md:w-auto"
-                  onClick={handleSignOut}
-                >
-                  <LogOut size={18} /> Sign Out
-                </button>
+            {/* Kama hakuna matokeo ya search */}
+            {searchQuery && !showAccountInfo && !showAccountSecurity && filteredHelpfulLinks.length === 0 && (
+              <div className="text-center py-10">
+                <p className="text-gray-500 dark:text-gray-400">Hakuna kipengele kinacholingana na "{searchQuery}"</p>
               </div>
+            )}
 
-              <div className="text-center mt-6 p-4">
-                <p className="text-[11px] text-gray-400 dark:text-[#6b7280]">
-                  Skyfall.co.tz © 2024 • All rights reserved
-                </p>
-              </div>
+            <div className="mt-6">
+              <button
+                className="flex items-center justify-center gap-3 px-5 py-3.5 bg-white dark:bg-[#111] border border-[#ff4d4f] dark:border-[#f87171] rounded-xl text-[#ff4d4f] dark:text-[#f87171] font-semibold text-sm cursor-pointer transition-all hover:bg-[#ff4d4f] hover:text-white dark:hover:bg-[#dc2626] w-full md:w-auto"
+                onClick={handleSignOut}
+              >
+                <LogOut size={18} /> Sign Out
+              </button>
+            </div>
+
+            <div className="text-center mt-6 p-4">
+              <p className="text-[11px] text-gray-400 dark:text-[#6b7280]">
+                Skyfall.co.tz © 2024 • All rights reserved
+              </p>
             </div>
           </div>
         </div>
@@ -603,7 +620,6 @@ const AccountSettings = () => {
             </div>
 
             <div className="p-4 md:p-5">
-              {/* Avatar Upload */}
               <div className="text-center mb-5 relative">
                 <div className="relative inline-block w-[80px] h-[80px] md:w-[110px] md:h-[110px] rounded-full bg-gray-100 dark:bg-[#1a1a1a] border-[3px] border-[#ff6a00] shadow-[0_4px_12px_rgba(0,0,0,0.15)] overflow-visible">
                   {avatarPreview || profile?.avatar_url ? (

@@ -1,23 +1,22 @@
+// src/pages/NotificationsPage.jsx
 import React, { useState, useEffect } from "react";
-// import { supabase } from "../supabaseClient";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import { 
   Bell, ShoppingBag, Home, User, ChevronRight, 
   Search, LayoutDashboard, MessageSquare, ClipboardList, 
-  BarChart3, Settings, Menu 
+  BarChart3, Settings, Menu, X
 } from "lucide-react";
 import UserTools from '../components/UserTools';
+import api from "../axiosConfig";
 import toast from 'react-hot-toast';
-//import "../NotificationsPage.css";  // 🔥 ONGEZA IMPORT HII
 
 export default function NotificationsPage({ session }) {
-  const [sellerOrders, setSellerOrders] = useState([]);
   const [buyerOrders, setBuyerOrders] = useState([]);
   const [loading, setLoading] = useState(true);
-  const [activeTab, setActiveTab] = useState("buyer");
   const [isExpanded, setIsExpanded] = useState(false);
-  const [myStoreId, setMyStoreId] = useState(null);
   const [isMobile, setIsMobile] = useState(false);
+  const [currentUserId, setCurrentUserId] = useState(null);
+  const [searchQuery, setSearchQuery] = useState("");
 
   const location = useLocation();
   const navigate = useNavigate();
@@ -29,259 +28,152 @@ export default function NotificationsPage({ session }) {
     return () => window.removeEventListener('resize', checkMobile);
   }, []);
 
- {/* Sidebar items */}
-const sidebarItems = [
-  { icon: <LayoutDashboard size={20} strokeWidth={2} />, path: '/dashboard', label: 'Dashboard' },
-  { icon: <MessageSquare size={20} strokeWidth={2} />, path: '/dashboard/messages', label: 'Messages' },
-  { icon: <ClipboardList size={20} strokeWidth={2} />, path: '/dashboard/orders', label: 'Orders' },
-  { icon: <BarChart3 size={20} strokeWidth={2} />, path: '/dashboard/analytics', label: 'Analytics' },
-  { icon: <Settings size={20} strokeWidth={2} />, path: '/dashboard/settings', label: 'Settings' },
-];
+  const sidebarItems = [
+    { icon: <LayoutDashboard size={20} strokeWidth={2} />, path: '/dashboard', label: 'Dashboard' },
+    { icon: <MessageSquare size={20} strokeWidth={2} />, path: '/dashboard/messages', label: 'Messages' },
+    { icon: <ClipboardList size={20} strokeWidth={2} />, path: '/dashboard/orders', label: 'Orders' },
+    { icon: <BarChart3 size={20} strokeWidth={2} />, path: '/dashboard/analytics', label: 'Analytics' },
+    { icon: <Settings size={20} strokeWidth={2} />, path: '/dashboard/settings', label: 'Settings' },
+  ];
 
-  // 1. FETCH ORDERS
+  // ==========================================
+  // 1. PATA USER ID
+  // ==========================================
   useEffect(() => {
-    const fetchAllNotifications = async () => {
-      const { data: { session: currentSession } } = await supabase.auth.getSession();
-      if (!currentSession) {
-        setLoading(false);
-        return;
+    const fetchProfile = async () => {
+      try {
+        const token = localStorage.getItem('access_token');
+        if (!token) {
+          navigate('/dashboard/login');
+          return;
+        }
+        const res = await api.get('/profile/');
+        setCurrentUserId(res.data.id);
+      } catch (error) {
+        console.error("Error fetching profile:", error);
+        toast.error("Failed to fetch user data.");
       }
+    };
+    fetchProfile();
+  }, [navigate]);
+
+  // ==========================================
+  // 2. PATA ORDERS (BUYER PEKEE)
+  // ==========================================
+  useEffect(() => {
+    const fetchOrders = async () => {
+      if (!currentUserId) return;
+      setLoading(true);
 
       try {
-        const { data: store } = await supabase
-          .from("stores_engine")
-          .select("id")
-          .eq("owner_id", currentSession.user.id)
-          .maybeSingle();
+        const ordersRes = await api.get('/orders/', {
+          params: { customer: currentUserId, ordering: '-created_at' }
+        });
+        const ordersData = ordersRes.data.results || ordersRes.data || [];
 
-        if (store) {
-          setMyStoreId(store.id);
-          const { data: sOrders } = await supabase
-            .from('orders')
-            .select('*')
-            .eq('store_id', store.id)
-            .order('created_at', { ascending: false });
+        const ordersWithDetails = [];
+        for (const order of ordersData) {
+          const itemsRes = await api.get('/order-items/', {
+            params: { order: order.id }
+          });
+          let store = null;
+          try {
+            const storeRes = await api.get(`/stores/${order.store_id}/`);
+            store = storeRes.data;
+          } catch (err) {
+            console.error("Store fetch error:", err);
+          }
 
-          const sOrdersWithCustomers = await Promise.all(
-            (sOrders || []).map(async (order) => {
-              const { data: customer } = await supabase
-                .from('profiles')
-                .select('full_name, avatar_url')
-                .eq('id', order.customer_id)
-                .maybeSingle();
-              return { ...order, profiles: customer || { full_name: 'Mteja Mpya' } };
-            })
-          );
-
-          setSellerOrders(sOrdersWithCustomers);
-          setActiveTab("seller");
-        } else {
-          setMyStoreId(null);
+          ordersWithDetails.push({
+            ...order,
+            order_items: itemsRes.data.results || itemsRes.data || [],
+            store_name: store?.store_name || 'Unknown Store'
+          });
         }
 
-        const { data: bOrders } = await supabase
-          .from('orders')
-          .select('*')
-          .eq('customer_id', currentSession.user.id)
-          .order('created_at', { ascending: false });
-
-        const bOrdersWithStores = await Promise.all(
-          (bOrders || []).map(async (order) => {
-            const { data: storeData } = await supabase
-              .from('stores_engine')
-              .select('store_name, store_logo')
-              .eq('id', order.store_id)
-              .maybeSingle();
-            return { ...order, stores_engine: storeData || { store_name: 'Duka lisilojulikana' } };
-          })
-        );
-
-        setBuyerOrders(bOrdersWithStores);
+        setBuyerOrders(ordersWithDetails);
       } catch (error) {
-        console.error("Error fetching orders:", error);
-        toast.error("Hitilafu ilitokea kupata orders zako");
+        console.error("Error fetching orders:", error.response?.data || error.message);
+        toast.error("Failed to fetch your orders.");
       } finally {
         setLoading(false);
       }
     };
 
-    fetchAllNotifications();
-  }, []);
-
-  // 2. REAL-TIME + POLLING
-  useEffect(() => {
-    if (!session?.user?.id) return;
-
-    let channel = null;
-    let pollingInterval = null;
-    let isRealtimeWorking = false;
-    let lastCheckTime = new Date().toISOString();
-
-    const setupRealtime = async () => {
-      let storeId = myStoreId;
-      if (!storeId) {
-        const { data: store } = await supabase
-          .from("stores_engine")
-          .select("id")
-          .eq("owner_id", session.user.id)
-          .maybeSingle();
-        storeId = store?.id;
-        if (storeId) setMyStoreId(storeId);
-      }
-      if (!storeId) return;
-
-      channel = supabase
-        .channel(`store-orders-${storeId}`)
-        .on(
-          'postgres_changes',
-          { event: 'INSERT', schema: 'public', table: 'orders', filter: `store_id=eq.${storeId}` },
-          async (payload) => {
-            isRealtimeWorking = true;
-            const newOrder = payload.new;
-            const { data: customerProfile } = await supabase
-              .from('profiles')
-              .select('full_name')
-              .eq('id', newOrder.customer_id)
-              .maybeSingle();
-
-            const orderWithCustomer = {
-              ...newOrder,
-              profiles: customerProfile || { full_name: 'Mteja Mpya' }
-            };
-
-            setSellerOrders(prev => {
-              const exists = prev.some(order => order.id === newOrder.id);
-              if (exists) return prev;
-              return [orderWithCustomer, ...prev];
-            });
-
-            toast.success(
-              `📦 Oda Mpya! #${newOrder.order_number}\n👤 Mteja: ${customerProfile?.full_name || 'Mteja Mpya'}\n💰 Kiasi: TSH ${parseInt(newOrder.grand_total).toLocaleString()}`,
-              { duration: 8000, icon: '💰' }
-            );
-
-            try {
-              const audio = new Audio('https://assets.mixkit.co/active_storage/sfx/2869/2869-preview.mp3');
-              audio.volume = 0.3;
-              await audio.play();
-            } catch (error) {}
-
-            document.title = `🔔 Oda Mpya! - Skyfall`;
-            setTimeout(() => { document.title = "Skyfall"; }, 10000);
-
-            if (window.navigator && window.navigator.vibrate) {
-              window.navigator.vibrate(200);
-            }
-          }
-        )
-        .subscribe();
-    };
-
-    const startPolling = (storeId) => {
-      if (pollingInterval) return;
-
-      const checkForNewOrders = async () => {
-        try {
-          const { data: orders, error } = await supabase
-            .from('orders')
-            .select('*')
-            .eq('store_id', storeId)
-            .gt('created_at', lastCheckTime)
-            .order('created_at', { ascending: false });
-
-          if (error) throw error;
-
-          if (orders && orders.length > 0) {
-            lastCheckTime = new Date().toISOString();
-            const ordersWithCustomers = await Promise.all(
-              orders.map(async (order) => {
-                const { data: customer } = await supabase
-                  .from('profiles')
-                  .select('full_name')
-                  .eq('id', order.customer_id)
-                  .maybeSingle();
-                return { ...order, profiles: customer || { full_name: 'Mteja Mpya' } };
-              })
-            );
-
-            setSellerOrders(prev => {
-              let newOrders = [...prev];
-              ordersWithCustomers.forEach(order => {
-                const exists = prev.some(o => o.id === order.id);
-                if (!exists) {
-                  newOrders = [order, ...newOrders];
-                  toast.success(`📦 Oda Mpya! #${order.order_number}`, { duration: 5000, icon: '💰' });
-                }
-              });
-              return newOrders;
-            });
-
-            document.title = `🔔 (${orders.length}) Oda Mpya!`;
-            setTimeout(() => { document.title = "Skyfall"; }, 8000);
-
-            try {
-              const audio = new Audio('https://assets.mixkit.co/active_storage/sfx/2869/2869-preview.mp3');
-              audio.volume = 0.3;
-              audio.play().catch(() => {});
-            } catch (e) {}
-          }
-        } catch (error) {
-          console.error("Polling error:", error);
-        }
-      };
-
-      checkForNewOrders();
-      pollingInterval = setInterval(checkForNewOrders, 5000);
-    };
-
-    setupRealtime();
-
-    return () => {
-      if (channel) supabase.removeChannel(channel);
-      if (pollingInterval) clearInterval(pollingInterval);
-    };
-  }, [session?.user?.id, myStoreId]);
+    if (currentUserId) fetchOrders();
+  }, [currentUserId]);
 
   const getStatusLabel = (status) => {
     const labels = {
-      pending: 'Inasubiri',
-      received: 'Imepokelewa',
-      delivered: 'Imewasilishwa',
-      cancelled: 'Imefutwa'
+      pending: 'Pending',
+      received: 'Received',
+      delivered: 'Delivered',
+      cancelled: 'Cancelled'
     };
     return labels[status] || labels.pending;
   };
 
- return (
-    <div className="flex flex-col h-screen bg-gray-50 dark:bg-[#0f172a]">
+  const filteredOrders = buyerOrders.filter(order => {
+    const query = searchQuery.toLowerCase();
+    return (
+      order.order_number?.toLowerCase().includes(query) ||
+      order.store_name?.toLowerCase().includes(query)
+    );
+  });
 
-      {/* ===== HEADER ===== */}
-      <header className="relative flex justify-between items-center px-3 md:px-6 py-2.5 border-b border-gray-200 dark:border-slate-700 bg-white dark:bg-[#1e293b] z-[100] flex-shrink-0">
-        <div className="flex items-center gap-2.5 md:gap-4">
-          {!isMobile && (
-            <Menu
-              size={22}
-              className="cursor-pointer text-gray-500 dark:text-slate-300 hover:text-[#ff6a00] transition-colors"
-              onClick={() => setIsExpanded(!isExpanded)}
-            />
-          )}
+  return (
+    <div className="flex flex-col h-screen bg-gray-50 dark:bg-[#0f172a] font-sans relative overflow-hidden">
+
+      {/* HEADER */}
+      <header className="sticky top-0 z-[100] flex justify-between items-center px-3 md:px-6 py-2.5 border-b border-gray-200 dark:border-slate-700 bg-white dark:bg-[#1e293b]">
+        <div className="flex items-center gap-2.5 md:gap-4 flex-1">
+          
+          <button
+            onClick={() => setIsExpanded(!isExpanded)}
+            className="md:hidden bg-transparent border-none cursor-pointer p-1 flex items-center justify-center text-gray-800 dark:text-white hover:text-[#ff6a00] transition-colors"
+          >
+            <Menu size={24} />
+          </button>
+
           <Link
             to="/dashboard"
             className="text-base md:text-xl font-extrabold text-[#ff6a00] dark:text-[#ff8533] no-underline"
           >
-            Skyfall.com
+            Skyfall
           </Link>
+          
           {!isMobile && (
             <div className="flex items-center bg-gray-100 dark:bg-[#0f172a] px-3 py-1.5 rounded-lg ml-2.5">
               <Search size={16} className="text-gray-400 dark:text-slate-500" />
               <input
                 type="text"
                 placeholder="Search notifications..."
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
                 className="border-none bg-transparent outline-none ml-2 text-sm w-[200px] text-gray-800 dark:text-slate-200 placeholder:text-gray-400 dark:placeholder:text-slate-500"
               />
             </div>
           )}
         </div>
+
+        {isMobile && (
+          <div className="flex-1 flex items-center bg-gray-100 dark:bg-slate-700 px-3 py-1.5 rounded-lg ml-2 md:ml-4 max-w-sm">
+            <Search size={16} className="text-gray-400 dark:text-slate-500 shrink-0" />
+            <input 
+              type="text" 
+              placeholder="Search..." 
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              className="border-none bg-transparent outline-none ml-2 text-sm text-gray-800 dark:text-white placeholder:text-gray-400 dark:placeholder:text-slate-500 w-full" 
+            />
+            {searchQuery && (
+              <button onClick={() => setSearchQuery("")} className="text-gray-400 hover:text-gray-600">
+                <X size={16} />
+              </button>
+            )}
+          </div>
+        )}
+
         {!isMobile && (
           <div className="flex items-center gap-4">
             <Bell size={20} className="cursor-pointer text-[#ff6a00]" />
@@ -291,8 +183,7 @@ const sidebarItems = [
       </header>
 
       <div className="flex flex-1 overflow-hidden">
-
-        {/* ===== SIDEBAR (Desktop) ===== */}
+        {/* SIDEBAR (Desktop) */}
         {!isMobile && (
           <aside
             onMouseEnter={() => setIsExpanded(true)}
@@ -329,188 +220,122 @@ const sidebarItems = [
           </aside>
         )}
 
-        {/* ===== MAIN CONTENT ===== */}
+        {/* SIDEBAR (Mobile) */}
+        {isMobile && (
+          <aside 
+            className={`fixed top-[57px] bottom-0 left-0 bg-white dark:bg-[#1e293b] border-r border-gray-200 dark:border-slate-700 z-[50] transition-transform duration-300 ease-in-out overflow-y-auto w-64
+              ${isExpanded ? 'translate-x-0' : '-translate-x-full'}
+            `}
+          >
+            <div className="flex flex-col pt-5 h-full">
+              {sidebarItems.map((item) => {
+                const isActive = location.pathname === item.path;
+                return (
+                  <Link
+                    key={item.path}
+                    to={item.path}
+                    onClick={() => setIsExpanded(false)}
+                    className={`flex items-center px-6 py-3 mx-2 my-1 rounded-lg no-underline transition-colors ${
+                      isActive
+                        ? 'text-[#ff6a00] bg-orange-50 dark:bg-[#2d2d44] font-semibold'
+                        : 'text-gray-600 dark:text-slate-400 hover:bg-gray-50 dark:hover:bg-slate-700/50'
+                    }`}
+                  >
+                    <div className="min-w-[22px] flex justify-center">{item.icon}</div>
+                    <span className="ml-[15px] text-sm">{item.label}</span>
+                  </Link>
+                );
+              })}
+            </div>
+          </aside>
+        )}
+
+        {/* OVERLAY (Mobile) */}
+        {isMobile && isExpanded && (
+          <div 
+            className="fixed inset-0 top-[57px] bg-black/50 z-[40]"
+            onClick={() => setIsExpanded(false)}
+          />
+        )}
+
+        {/* MAIN CONTENT */}
         <main className="flex-1 p-4 md:p-6 pb-[90px] md:pb-6 overflow-y-auto bg-gray-50 dark:bg-[#0f172a]">
           <div className="max-w-[900px] mx-auto">
 
             <h2 className="text-xl md:text-2xl font-extrabold mb-5 md:mb-6 text-gray-800 dark:text-slate-100">
-              Arifa za Orders
+              Order Notifications
             </h2>
 
-            {/* ===== TABS ===== */}
-            <div className="flex gap-2 md:gap-3 mb-5 md:mb-6 border-b border-gray-200 dark:border-slate-700 pb-3 flex-wrap">
-              <button
-                onClick={() => setActiveTab("buyer")}
-                className={`px-4 md:px-5 py-1.5 md:py-2 rounded-3xl border-none font-semibold text-xs md:text-sm cursor-pointer transition-all ${
-                  activeTab === 'buyer'
-                    ? 'bg-[#ff6a00] text-white'
-                    : 'bg-gray-100 dark:bg-[#1e293b] text-gray-500 dark:text-slate-400 hover:bg-gray-200 dark:hover:bg-slate-700'
-                }`}
-              >
-                🛒 Ununuzi Wangu ({buyerOrders.length})
-              </button>
-
-              {sellerOrders.length > 0 && (
-                <button
-                  onClick={() => setActiveTab("seller")}
-                  className={`px-4 md:px-5 py-1.5 md:py-2 rounded-3xl border-none font-semibold text-xs md:text-sm cursor-pointer transition-all ${
-                    activeTab === 'seller'
-                      ? 'bg-[#00a65a] text-white'
-                      : 'bg-gray-100 dark:bg-[#1e293b] text-gray-500 dark:text-slate-400 hover:bg-gray-200 dark:hover:bg-slate-700'
-                  }`}
-                >
-                  🏪 Mauzo Yangu ({sellerOrders.length})
-                </button>
-              )}
-            </div>
-
-            {/* ===== ORDERS LIST ===== */}
+            {/* BUYER ORDERS LIST */}
             <div>
               {loading ? (
-                /* Loading */
-                <div className="text-center py-15">
-                  <div className="w-10 h-10 border-[3px] border-gray-100 dark:border-[#1e293b] border-t-[#ff6a00] rounded-full mx-auto animate-spin" />
-                  <p className="mt-4 text-gray-500 dark:text-slate-400 text-sm">
-                    Inapakia orders zako...
+                // 🔥 SKELETON LOADING (BADALA YA SPINNER)
+                <div className="flex flex-col gap-4">
+                  {[1, 2, 3, 4].map((i) => (
+                    <div key={i} className="bg-white dark:bg-[#1e293b] rounded-xl p-4 border border-gray-200 dark:border-slate-700 animate-pulse">
+                      <div className="flex items-center gap-4">
+                        <div className="w-10 h-10 rounded-full bg-gray-200 dark:bg-slate-700" />
+                        <div className="flex-1 space-y-2">
+                          <div className="h-4 bg-gray-200 dark:bg-slate-700 rounded w-3/4" />
+                          <div className="h-3 bg-gray-200 dark:bg-slate-700 rounded w-1/2" />
+                          <div className="h-3 bg-gray-200 dark:bg-slate-700 rounded w-1/4" />
+                        </div>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              ) : filteredOrders.length === 0 ? (
+                <div className="text-center py-15 bg-white dark:bg-[#1e293b] rounded-2xl">
+                  <Bell size={64} className="text-gray-200 dark:text-slate-600 mx-auto" />
+                  <p className="mt-4 text-gray-400 dark:text-slate-500 text-sm">
+                    {searchQuery ? "No orders match your search." : "You haven't placed any orders yet."}
                   </p>
                 </div>
               ) : (
-                <>
-                  {/* Seller empty */}
-                  {activeTab === "seller" && sellerOrders.length === 0 && (
-                    <div className="text-center py-15 bg-white dark:bg-[#1e293b] rounded-2xl">
-                      <ShoppingBag size={64} className="text-gray-200 dark:text-slate-600 mx-auto" />
-                      <p className="mt-4 text-gray-400 dark:text-slate-500 text-sm">
-                        Hamna orders za duka lako bado
-                      </p>
-                    </div>
-                  )}
-
-                  {/* Buyer empty */}
-                  {activeTab === "buyer" && buyerOrders.length === 0 && (
-                    <div className="text-center py-15 bg-white dark:bg-[#1e293b] rounded-2xl">
-                      <Bell size={64} className="text-gray-200 dark:text-slate-600 mx-auto" />
-                      <p className="mt-4 text-gray-400 dark:text-slate-500 text-sm">
-                        Hujafanya ununuzi wowote bado
-                      </p>
-                    </div>
-                  )}
-
-                  {/* Seller orders */}
-                  {activeTab === "seller" && sellerOrders.map((order) => (
-                    <div
-                      key={order.id}
-                      onClick={() => navigate(`/dashboard/orders/${order.id}`)}
-                      className="flex flex-col md:flex-row md:justify-between md:items-center flex-wrap gap-3 md:gap-0 p-3 md:p-4 bg-white dark:bg-[#1e293b] rounded-xl mb-3 cursor-pointer shadow-[0_2px_8px_rgba(0,0,0,0.05)] dark:shadow-[0_2px_8px_rgba(0,0,0,0.3)] transition-transform duration-200 border-l-4 border-l-[#00a65a] dark:border-l-[#10b981] hover:translate-x-1"
-                    >
-                      <div className="flex items-center gap-3 md:gap-4 flex-1">
-                        <div className="p-2 md:p-2.5 rounded-full bg-green-50 dark:bg-[#064e3b] flex-shrink-0">
-                          <ShoppingBag size={isMobile ? 18 : 22} className="text-[#00a65a] dark:text-[#34d399]" />
-                        </div>
-                        <div className="flex-1 min-w-0">
-                          <h4 className="m-0 text-sm md:text-base font-bold text-gray-800 dark:text-slate-100">
-                            Oda #{order.order_number?.slice(0, 12)}
-                          </h4>
-                          <p className="my-1 text-xs md:text-sm text-gray-600 dark:text-slate-300">
-                            Mteja: <strong className="text-gray-800 dark:text-slate-200">{order.profiles?.full_name?.slice(0, 20) || 'Mteja Mpya'}</strong>
-                          </p>
-                          <p className="my-0.5 text-[10px] md:text-xs text-gray-500 dark:text-slate-400">
-                            🚚 {order.shipping_method || 'Usafirishaji'} | 📅 {new Date(order.created_at).toLocaleDateString('sw-TZ')}
-                          </p>
-                          <p className="mt-1 mb-0 text-[13px] md:text-[15px] font-bold text-[#ff6a00] dark:text-[#ff8533]">
-                            TSH {order.grand_total?.toLocaleString() || 0}
-                          </p>
-                        </div>
+                filteredOrders.map((order) => (
+                  <div
+                    key={order.id}
+                    onClick={() => navigate(`/dashboard/orders/${order.id}`)}
+                    className="flex flex-col md:flex-row md:justify-between md:items-center flex-wrap gap-3 md:gap-0 p-3 md:p-4 bg-white dark:bg-[#1e293b] rounded-xl mb-3 cursor-pointer shadow-[0_2px_8px_rgba(0,0,0,0.05)] dark:shadow-[0_2px_8px_rgba(0,0,0,0.3)] transition-transform duration-200 border-l-4 border-l-[#ff6a00] dark:border-l-[#ff8533] hover:translate-x-1"
+                  >
+                    <div className="flex items-center gap-3 md:gap-4 flex-1">
+                      <div className="p-2 md:p-2.5 rounded-full bg-orange-50 dark:bg-[#7c2d12] flex-shrink-0">
+                        <Bell size={isMobile ? 18 : 22} className="text-[#ff6a00] dark:text-[#ff8533]" />
                       </div>
-                      <div className="flex md:flex-col items-center md:items-end gap-2 md:gap-0 md:text-right">
-                        <span className={`text-[10px] md:text-[11px] px-2.5 md:px-3 py-1 md:py-1 rounded-full font-bold uppercase inline-block ${getStatusBadgeClass(order.status)}`}>
-                          {getStatusLabel(order.status)}
-                        </span>
-                        {!isMobile && (
-                          <ChevronRight size={20} className="text-gray-400 dark:text-slate-500 mt-2" />
-                        )}
+                      <div className="flex-1 min-w-0">
+                        <h4 className="m-0 text-sm md:text-base font-bold text-gray-800 dark:text-slate-100">
+                          Order #{order.order_number?.slice(0, 12)}
+                        </h4>
+                        <p className="my-1 text-xs md:text-sm text-gray-600 dark:text-slate-300">
+                          Store: <strong className="text-gray-800 dark:text-slate-200">{order.store_name}</strong>
+                        </p>
+                        <p className="my-0.5 text-[10px] md:text-xs text-gray-500 dark:text-slate-400">
+                          🚚 {order.shipping_method || 'Shipping'} | 📅 {new Date(order.created_at).toLocaleDateString()}
+                        </p>
+                        <p className="mt-1 mb-0 text-[13px] md:text-[15px] font-bold text-[#ff6a00] dark:text-[#ff8533]">
+                          TZS {order.grand_total?.toLocaleString() || 0}
+                        </p>
                       </div>
                     </div>
-                  ))}
-
-                  {/* Buyer orders */}
-                  {activeTab === "buyer" && buyerOrders.map((order) => (
-                    <div
-                      key={order.id}
-                      onClick={() => navigate(`/dashboard/orders/${order.id}`)}
-                      className="flex flex-col md:flex-row md:justify-between md:items-center flex-wrap gap-3 md:gap-0 p-3 md:p-4 bg-white dark:bg-[#1e293b] rounded-xl mb-3 cursor-pointer shadow-[0_2px_8px_rgba(0,0,0,0.05)] dark:shadow-[0_2px_8px_rgba(0,0,0,0.3)] transition-transform duration-200 border-l-4 border-l-[#ff6a00] dark:border-l-[#ff8533] hover:translate-x-1"
-                    >
-                      <div className="flex items-center gap-3 md:gap-4 flex-1">
-                        <div className="p-2 md:p-2.5 rounded-full bg-orange-50 dark:bg-[#7c2d12] flex-shrink-0">
-                          <Bell size={isMobile ? 18 : 22} className="text-[#ff6a00] dark:text-[#ff8533]" />
-                        </div>
-                        <div className="flex-1 min-w-0">
-                          <h4 className="m-0 text-sm md:text-base font-bold text-gray-800 dark:text-slate-100">
-                            Oda #{order.order_number?.slice(0, 12)}
-                          </h4>
-                          <p className="my-1 text-xs md:text-sm text-gray-600 dark:text-slate-300">
-                            Duka: <strong className="text-gray-800 dark:text-slate-200">{order.stores_engine?.store_name?.slice(0, 20) || 'Duka lisilojulikana'}</strong>
-                          </p>
-                          <p className="my-0.5 text-[10px] md:text-xs text-gray-500 dark:text-slate-400">
-                            🚚 {order.shipping_method || 'Usafirishaji'} | 📅 {new Date(order.created_at).toLocaleDateString('sw-TZ')}
-                          </p>
-                          <p className="mt-1 mb-0 text-[13px] md:text-[15px] font-bold text-[#ff6a00] dark:text-[#ff8533]">
-                            TSH {order.grand_total?.toLocaleString() || 0}
-                          </p>
-                        </div>
-                      </div>
-                      <div className="flex md:flex-col items-center md:items-end gap-2 md:gap-0 md:text-right">
-                        <span className={`text-[10px] md:text-[11px] px-2.5 md:px-3 py-1 md:py-1 rounded-full font-bold uppercase inline-block ${getStatusBadgeClass(order.status)}`}>
-                          {getStatusLabel(order.status)}
-                        </span>
-                        {!isMobile && (
-                          <ChevronRight size={20} className="text-gray-400 dark:text-slate-500 mt-2" />
-                        )}
-                      </div>
+                    <div className="flex md:flex-col items-center md:items-end gap-2 md:gap-0 md:text-right">
+                      <span className={`text-[10px] md:text-[11px] px-2.5 md:px-3 py-1 md:py-1 rounded-full font-bold uppercase inline-block ${
+                        order.status === 'delivered' ? 'bg-green-50 text-green-700' : 
+                        order.status === 'cancelled' ? 'bg-red-50 text-red-700' : 
+                        'bg-orange-50 text-orange-700'
+                      }`}>
+                        {getStatusLabel(order.status)}
+                      </span>
+                      {!isMobile && (
+                        <ChevronRight size={20} className="text-gray-400 dark:text-slate-500 mt-2" />
+                      )}
                     </div>
-                  ))}
-                </>
+                  </div>
+                ))
               )}
             </div>
           </div>
         </main>
       </div>
-
-      {/* ===== MOBILE BOTTOM NAV ===== */}
-      {isMobile && (
-        <nav className="fixed bottom-0 left-0 right-0 bg-white dark:bg-[#1e293b] flex justify-around items-center pt-2 pb-5 border-t border-gray-200 dark:border-slate-700 z-[1000] shadow-[0_-2px_10px_rgba(0,0,0,0.05)] dark:shadow-[0_-2px_10px_rgba(0,0,0,0.3)]">
-          <div
-            onClick={() => navigate('/dashboard')}
-            className="flex flex-col items-center gap-1 cursor-pointer text-gray-500 dark:text-slate-400"
-          >
-            <Home size={22} />
-            <span className="text-[10px]">Home</span>
-          </div>
-          <div
-            onClick={() => navigate('/cart')}
-            className="flex flex-col items-center gap-1 cursor-pointer text-gray-500 dark:text-slate-400"
-          >
-            <ShoppingBag size={22} />
-            <span className="text-[10px]">Cart</span>
-          </div>
-          <div
-            onClick={() => navigate('/dashboard/notifications')}
-            className="flex flex-col items-center gap-1 cursor-pointer text-[#ff6a00] dark:text-[#ff8533]"
-          >
-            <Bell size={22} />
-            <span className="text-[10px]">Alerts</span>
-          </div>
-          <div
-            onClick={() => navigate('/profile')}
-            className="flex flex-col items-center gap-1 cursor-pointer text-gray-500 dark:text-slate-400"
-          >
-            <User size={22} />
-            <span className="text-[10px]">Account</span>
-          </div>
-        </nav>
-      )}
-
-      {isMobile && <div className="h-[70px]" />}
     </div>
   );
 }
