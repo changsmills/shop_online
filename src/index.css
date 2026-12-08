@@ -3,7 +3,6 @@
 @tailwind utilities;
 
 @theme {
-
   /* ============================================
      RANGI ZA BRAND (Orange)
      ============================================ */
@@ -62,31 +61,19 @@
    BASE STYLES (Global Reset + Body)
    ============================================ */
 @layer base {
-
-  /* ❌ Futa hii block nzima hapa chini */
-  /*
-  * {
-    margin: 0;
-    padding: 0;
-    box-sizing: border-box;
-  }
-  */
-
-  /* ✅ Acha hii ipite kama ilivyo */
   html, body {
     margin: 0;
     padding: 0;
     font-family: var(--font-sans);
     background-color: var(--color-bg-body);
     color: var(--color-text-primary);
+    transition: background-color 0.3s ease, color 0.3s ease; /* Smooth transition */
   }
 
-  /* Dark Mode */
-  @media (prefers-color-scheme: dark) {
-    html, body {
-      background-color: #000000;
-      color: #ffffff;
-    }
+  /* 🔥 Dark Mode inatumia class 'dark' badala ya media query */
+  html.dark body {
+    background-color: #000000;
+    color: #ffffff;
   }
 }
 
@@ -118,17 +105,7 @@
   from { opacity: 0; transform: scale(0.95); }
   to { opacity: 1; transform: scale(1); }
 }
-/* index.css */
-@keyframes fadeIn {
-  from { 
-    opacity: 0; 
-    transform: translateY(10px); 
-  }
-  to { 
-    opacity: 1; 
-    transform: translateY(0); 
-  }
-}
+
 @keyframes slideDownSmooth {
   from {
     opacity: 0;
@@ -159,7 +136,7 @@
     /* Katikati: Orange hafifu sana */
     radial-gradient(at 50% 50%, rgba(255, 106, 0, 0.15) 0px, transparent 50%); 
   
-  animation: mesh-movement 20s ease-in-out infinite alternate; /* Nimeongeza muda kidogo isikimbie */
+  animation: mesh-movement 20s ease-in-out infinite alternate;
   background-size: 200% 200%;
   transition: background-image 0.5s ease-in-out, background-color 0.5s ease-in-out;
 }
@@ -171,8 +148,8 @@
 
 /* Kuficha scrollbar kwenye IE, Edge na Firefox */
 .custom-scrollbar-hide {
-    -ms-overflow-style: none;  /* IE and Edge */
-    scrollbar-width: none;  /* Firefox */
+    -ms-overflow-style: none;
+    scrollbar-width: none;
 }
 
 /* 🔥 Animation ya Kudondoka Neno kwa Neno (Word by Word Drop) */
@@ -185,11 +162,9 @@
 .word-drop {
   display: inline-block;
   opacity: 0;
-  /* Muda wa animation ni sekunde 5, na inarudia (infinite) */
   animation: dropWords 5s infinite ease-in-out; 
 }
 
-/* Kuchelewesha kila neno (Delays) */
 .word-drop:nth-child(1) { animation-delay: 0.1s; }
 .word-drop:nth-child(2) { animation-delay: 0.3s; }
 .word-drop:nth-child(3) { animation-delay: 0.5s; }

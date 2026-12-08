@@ -27,6 +27,7 @@ from api.views import (
     AdminAnalyticsView,
     StoreStatusViewSet,
     ProductReviewViewSet,  
+    NotificationViewSet,
 )
 
 router = DefaultRouter()
@@ -77,6 +78,8 @@ urlpatterns = [
     path('track-visit/', TrackVisitView.as_view(), name='track-visit'),
     path('admin/analytics/', AdminAnalyticsView.as_view(), name='admin-analytics'),
     path('store-statuses/<uuid:pk>/increment-view/', StoreStatusViewSet.as_view({'post': 'increment_view'}), name='status-increment-view'),
+    path('notifications/', NotificationViewSet.as_view({'get': 'list'}), name='notifications'),
+
 
 ]
 

@@ -425,39 +425,45 @@ class MessageViewSet(viewsets.ModelViewSet):
     serializer_class = MessageSerializer
     permission_classes = [IsAuthenticated]
     authentication_classes = [JWTAuthentication]
-    
-    # 🔥 ONGEZA HIZI - Inaruhusu Backend kupokea Picha + Maandishi!
     parser_classes = [MultiPartParser, FormParser] 
 
     def get_queryset(self):
         queryset = super().get_queryset()
-        user_id = self.request.query_params.get('user_id')
         
-        # 🔥 Hii inachukua messages zote za user huyu (Supplier au Buyer)
-        if user_id:
-            from django.db.models import Q
-            queryset = queryset.filter(
-                Q(sender_id=user_id) | Q(receiver_id=user_id)
-            )
+        # 🔥 Pata mtumiaji aliyeingia kutoka JWT Token
+        if not self.request.user.is_authenticated:
+            return Message.objects.none()
         
-        # 🔥 MUHIMU SANA: Hii inachuja kwa MTEJA (Partner) MAALUM!
-        # Hii inazuia messages za mteja mmoja kuchanganyika na mteja mwingine!
+        try:
+            current_user_profile = self.request.user.profile
+        except Profile.DoesNotExist:
+            return Message.objects.none()
+        
+        current_user_id = current_user_profile.id
         partner_id = self.request.query_params.get('partner_id')
+        
+        # 🔥 Kama tuna partner_id, chuja messages kati ya current_user na partner
         if partner_id:
             from django.db.models import Q
             queryset = queryset.filter(
-                Q(sender_id=partner_id) | Q(receiver_id=partner_id)
+                Q(sender_id=current_user_id, receiver_id=partner_id) |
+                Q(sender_id=partner_id, receiver_id=current_user_id)
+            )
+        else:
+            # Kama hakuna partner_id, onyesha messages zote za current_user
+            from django.db.models import Q
+            queryset = queryset.filter(
+                Q(sender_id=current_user_id) | Q(receiver_id=current_user_id)
             )
         
-        # 🔥 MUHIMU SANA: Hii inaweka mpangilio sahihi (Zamani kwanza)!
+        # 🔥 Mpangilio sahihi (Zamani kwanza)
         return queryset.order_by('created_at')
 
     def perform_create(self, serializer):
-        # 🔥 BADILISHA HII - Weka validation bora
         sender_id = self.request.data.get('sender')
         receiver_id = self.request.data.get('receiver')
-        content = self.request.data.get('content', '') # 🔥 Badilisha hii: Ruhusu content kuwa tupu kama kuna picha
-        image_file = self.request.FILES.get('image') # 🔥 ONGEZA HII: Pata picha kutoka FormData!
+        content = self.request.data.get('content', '')
+        image_file = self.request.FILES.get('image')
         
         # 🔥 Angalia kama data zote zipo (Maandishi AU Picha)
         if not content and not image_file:
@@ -492,14 +498,14 @@ class MessageViewSet(viewsets.ModelViewSet):
         
         # 🔥 Hifadhi message 
         try:
-            from django.utils import timezone  # 🔥 ONGEZA HII!
+            from django.utils import timezone
             
             message = serializer.save(
                 sender_id=sender_id,
                 receiver_id=receiver_id,
                 content=content,
-                image=image_url, # 🔥 ONGEZA HII: Hifadhi URL ya picha kwenye database!
-                created_at=timezone.now()  # ✅ ONGEZA HII!
+                image=image_url,
+                created_at=timezone.now()
             )
             return Response(
                 MessageSerializer(message).data,
@@ -511,6 +517,7 @@ class MessageViewSet(viewsets.ModelViewSet):
                 {'detail': f'Failed to save message: {str(e)}'}, 
                 status=status.HTTP_400_BAD_REQUEST
             )
+        
         
 # ==========================================
 # 2. 🔥 VIEWS ZA SHIPPING, BRAND, NA LEAD
@@ -1584,3 +1591,69 @@ class ProductReviewViewSet(viewsets.ModelViewSet):
             product.save(update_fields=['total_reviews', 'average_rating'])
         except ProductsEngine.DoesNotExist:
             pass
+
+
+
+
+class NotificationViewSet(viewsets.ViewSet):
+    """
+    Endpoint ya notifications (kwa sasa inatumia Orders kama notifications)
+    GET /api/notifications/?is_read=false
+    """
+    permission_classes = [IsAuthenticated]
+    authentication_classes = [JWTAuthentication]
+    
+    def list(self, request):
+        user = request.user
+        
+        # Kama mtumiaji hana profile, rudisha tupu
+        if not hasattr(user, 'profile'):
+            return Response({'count': 0, 'notifications': []})
+        
+        profile = user.profile
+        
+        # Kama ni supplier, onyesha orders mpya za duka lake
+        if profile.role == 'supplier':
+            stores = StoreEngine.objects.filter(owner=profile)
+            store_ids = [str(store.id) for store in stores]
+            
+            queryset = Order.objects.filter(
+                store_id__in=store_ids,
+                status='pending'  # Orders mpya ambazo hazijashughulikiwa
+            ).order_by('-created_at')
+        else:
+            # Kama ni buyer, onyesha orders zake mpya
+            queryset = Order.objects.filter(
+                customer=profile,
+                status__in=['pending', 'received']  # Orders ambazo zinasubiri
+            ).order_by('-created_at')
+        
+        # Kama is_read=false, rudisha idadi tu
+        is_read = request.query_params.get('is_read')
+        if is_read == 'false':
+            return Response({
+                'count': queryset.count(),
+                'notifications': [
+                    {
+                        'id': str(order.id),
+                        'order_number': order.order_number,
+                        'status': order.status,
+                        'created_at': order.created_at,
+                    }
+                    for order in queryset[:10]
+                ]
+            })
+        
+        # Kama is_read=true au haipo, rudisha zote
+        return Response({
+            'count': queryset.count(),
+            'notifications': [
+                {
+                    'id': str(order.id),
+                    'order_number': order.order_number,
+                    'status': order.status,
+                    'created_at': order.created_at,
+                }
+                for order in queryset
+            ]
+        })

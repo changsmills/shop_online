@@ -11,7 +11,7 @@ import {
 import api from "../axiosConfig";
 import UserTools from '../components/UserTools';
 import messageImage from "../images/messageSent.svg"; 
-import { useQuery, useQueryClient } from '@tanstack/react-query'; // 1. Ingiza hooks
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 
 // ==========================================
 // 2. FUNCTIONS ZA KUCHUKUA DATA
@@ -58,8 +58,9 @@ const fetchMessages = async ({ queryKey }) => {
   const [_, userId, partnerId] = queryKey;
   if (!userId || !partnerId) return [];
 
+  // 🔥 MUHIMU: Tumia partner_id badala ya receiver
   const res = await api.get('/messages/', {
-    params: { user_id: userId, receiver: partnerId }
+    params: { user_id: userId, partner_id: partnerId }
   });
   return res.data.results || res.data || [];
 };
@@ -89,7 +90,6 @@ const Messages = () => {
   // 3. QUERIES
   // ==========================================
   
-  // Query ya Profile
   const { data: profileData, isLoading: loadingProfile, error: profileError } = useQuery({
     queryKey: ['messagesProfile'],
     queryFn: fetchProfile,
@@ -99,32 +99,28 @@ const Messages = () => {
   const currentUserId = profileData?.id;
   const userRole = profileData?.role || 'customer';
 
-  // Kama hana token, mpeleke login
   useEffect(() => {
     if (profileError) {
       navigate('/dashboard/login');
     }
   }, [profileError, navigate]);
 
-  // Query ya Inbox (Inafetch kila baada ya sekunde 5 kama ulivyokuwa unafanya)
   const { data: chats = [], isLoading: loadingChats } = useQuery({
     queryKey: ['messagesInbox', currentUserId],
     queryFn: fetchInbox,
     enabled: !!currentUserId,
-    staleTime: 1000 * 10, // Cache kwa sekunde 10
-    refetchInterval: 10000, // Refetch kila baada ya sekunde 10
+    staleTime: 1000 * 10,
+    refetchInterval: 10000,
   });
 
-  // Query ya Messages za Chat Iliyochaguliwa
   const { data: messages = [], isLoading: loadingMessages } = useQuery({
     queryKey: ['messagesChat', currentUserId, activeChat?.id],
     queryFn: fetchMessages,
     enabled: !!currentUserId && !!activeChat?.id,
     staleTime: 1000 * 5,
-    refetchInterval: 5000, // Refetch kila baada ya sekunde 5 (Polling)
+    refetchInterval: 5000,
   });
 
-  // Loading jumla
   useEffect(() => {
     if (!loadingProfile && !loadingChats) {
       setLoading(false);
@@ -154,7 +150,6 @@ const Messages = () => {
     scrollToBottom();
   }, [messages]);
 
-  // Start new chat from location state
   useEffect(() => {
     const startNewChat = async () => {
       if (location.state?.sellerId && currentUserId) {
@@ -185,14 +180,12 @@ const Messages = () => {
     }
   }, [location.state, chats, isMobile, currentUserId]);
 
-  // Save last active chat to localStorage
   useEffect(() => {
     if (activeChat?.id) {
       localStorage.setItem('lastActiveChatId', activeChat.id);
     }
   }, [activeChat]);
 
-  // Load last active chat
   useEffect(() => {
     const lastChatId = localStorage.getItem('lastActiveChatId');
     if (lastChatId && chats.length > 0 && !activeChat) {
@@ -262,7 +255,6 @@ const Messages = () => {
       formData.append('image', selectedImage);
     }
 
-    // Optimistic Update (Tunaweka ujumbe kwenye cache ya TanStack Query)
     const tempId = `temp-${Date.now()}`;
     const tempMsg = {
       id: tempId,
@@ -274,7 +266,6 @@ const Messages = () => {
       isPending: true
     };
 
-    // Sasisha cache ya messages
     queryClient.setQueryData(['messagesChat', currentUserId, activeChat.id], (oldData) => {
       return [...(oldData || []), tempMsg];
     });
@@ -288,12 +279,10 @@ const Messages = () => {
     try {
       await api.post('/messages/', formData);
       
-      // Baada ya kufanikiwa, sasisha inbox na chat
       queryClient.invalidateQueries({ queryKey: ['messagesChat', currentUserId, activeChat.id] });
       queryClient.invalidateQueries({ queryKey: ['messagesInbox', currentUserId] });
     } catch (error) {
       console.error("Error sending:", error);
-      // Rudisha ujumbe kama umeshindwa
       setNewMessage(originalMessage);
       setSelectedImage(selectedImage);
       setImagePreview(imagePreview);
@@ -400,7 +389,16 @@ const Messages = () => {
           {/* CHAT LIST SIDEBAR */}
           <div className={`flex flex-col shrink-0 border-r border-[#eee] dark:border-[#334155] ${isMobile ? (showMobileChat ? 'hidden' : 'w-full') : 'w-[320px]'}`}>
             
+            {/* 🔥 BACK BUTTON + INBOX HEADER */}
             <div className="flex items-center gap-2.5 p-4 border-b border-[#f1f5f9] dark:border-[#334155] shrink-0">
+              {/* Back Button */}
+              <button 
+                onClick={() => navigate('/dashboard')}
+                className="md:hidden flex items-center justify-center bg-[#f0f0f0] dark:bg-[#334155] rounded-full w-8 h-8 border-none cursor-pointer text-gray-600 dark:text-white"
+              >
+                <ChevronLeft size={20} />
+              </button>
+
               <h3 className="m-0 text-lg font-bold text-gray-800 dark:text-white">Inbox</h3>
               
               <div className="relative flex-1">

@@ -1,8 +1,11 @@
 /** @type {import('tailwindcss').Config} */
- export const content = [
+export const darkMode = 'class'; // 🔥 MUHIMU: Ongeza hii
+
+export const content = [
   "./index.html",
   "./src/**/*.{js,ts,jsx,tsx}",
 ];
+
 export const theme = {
   extend: {
     fontFamily: {
@@ -20,7 +23,7 @@ export const theme = {
     keyframes: {
       blob: {
         '0%': { transform: 'translateX(0vw) translateY(0vh) scale(1)' },
-        '50%': { transform: 'translateX(-50vw) translateY(10vh) (scale(1.2)' },
+        '50%': { transform: 'translateX(-50vw) translateY(10vh) scale(1.2)' }, // 🔥 Nimeondoa bracket ya ziada
         '100%': { transform: 'translateX(-100vw) translateY(-10vh) scale(1)' }
       },
     },
@@ -34,4 +37,5 @@ export const theme = {
     },
   },
 };
+
 export const plugins = [];
