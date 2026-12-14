@@ -316,21 +316,18 @@ class AdvertisementViewSet(viewsets.ModelViewSet):
     def get_queryset(self):
         user = self.request.user
         
-        # 1. Anza na queryset ya msingi (kama ilivyokuwa awali)
-        if user.is_anonymous:
+        # 1. kama ni mgeni au Admin -> Waone matangazo yote 
+        if user.is_anonymous or user.is_staff or user.is_superuser:
             queryset = Advertisement.objects.all()
-        elif user.is_staff or user.is_superuser:
-            queryset = Advertisement.objects.all()
+
+        # 2. kama ni supplier -> Waone matangazo yao wenyewe tu
+        elif user.is_authenticated and hasattr(user, 'profile') and user.profile.role == 'supplier':
+            queryset = Advertisement.objects.filter(user=user.profile)
+
+        # 3. kama ni Buyer (Mnunuzi) -> Waone matangazo YOTE (Kama mgeni)
         else:
-            from products.models import Profile
-            profile, created = Profile.objects.get_or_create(
-                user=user,
-                defaults={
-                    'full_name': user.username or user.email,
-                    'role': 'buyer'
-                }
-            )
-            queryset = Advertisement.objects.filter(user=profile)
+        
+            queryset = Advertisement.objects.all()
 
         # 🔥 2. ONGEZA HAPA: Chuja kwa category_id (kama Frontend imetuma)
         category_id = self.request.query_params.get('category_id')

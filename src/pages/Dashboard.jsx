@@ -69,6 +69,7 @@ const LazySection = ({ children, height = "300px" }) => {
 // 1. FUNCTIONS ZA KUCHUKUA DATA
 // ==========================================
 const fetchAds = async ({ queryKey }) => {
+  
   const [_, categoryId] = queryKey; 
 
   const response = await api.get('/advertisements/', { params: { status: 'active' } });
