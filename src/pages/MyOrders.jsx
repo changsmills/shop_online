@@ -303,7 +303,7 @@ const MyOrders = () => {
           </button>
 
           <Link to="/dashboard" className="text-base md:text-xl font-extrabold text-[#ff6a00] no-underline">
-            Skyfall.com
+            Skyfall
           </Link>
           
           <div className="flex-1 flex items-center bg-gray-100 dark:bg-slate-700 px-3 py-1.5 rounded-lg ml-2 md:ml-4 max-w-sm">
