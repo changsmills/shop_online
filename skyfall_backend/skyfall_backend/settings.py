@@ -118,7 +118,7 @@ AUTH_USER_MODEL = 'users.User'  # Sio 'products.Profile'!
 MIDDLEWARE = [
    # 'debug_toolbar.middleware.DebugToolbarMiddleware', 
     'corsheaders.middleware.CorsMiddleware',
-    'skyfall_backend.middleware.RemoveServerHeaderMiddleware',
+   # 'skyfall_backend.middleware.RemoveServerHeaderMiddleware',
     'whitenoise.middleware.WhiteNoiseMiddleware', # 🔥 ONGEZA HII! (Inapaswa kuwa chini ya SecurityMiddleware)
     'django.middleware.security.SecurityMiddleware',
     'django.contrib.sessions.middleware.SessionMiddleware',
