@@ -9,6 +9,8 @@ mimetypes.add_type("application/javascript", ".js", True)
 from pathlib import Path
 import os
 from dotenv import load_dotenv
+from corsheaders.defaults import default_headers
+
 import dj_database_url # 🔥 Hakikisha umeinstall: pip install dj-database-url
 
 
@@ -114,10 +116,9 @@ AUTHENTICATION_BACKENDS = [
 
 AUTH_USER_MODEL = 'users.User'  # Sio 'products.Profile'!
 
-
 MIDDLEWARE = [
-    'django.middleware.security.SecurityMiddleware',
     'corsheaders.middleware.CorsMiddleware',
+    'django.middleware.security.SecurityMiddleware',
     'whitenoise.middleware.WhiteNoiseMiddleware',
     'django.contrib.sessions.middleware.SessionMiddleware',
     'django.middleware.common.CommonMiddleware',
@@ -427,4 +428,18 @@ LOGGING = {
 INTERNAL_IPS = [
     "127.0.0.1",
     "localhost",
+]
+
+CSP_SCRIPT_SRC = (
+    "'self'",
+    "'unsafe-inline'",
+    "'unsafe-eval'",
+    "https://accounts.google.com",
+    "https://*.googleapis.com",
+    "https://static.cloudflareinsights.com",
+)
+
+CORS_ALLOW_HEADERS = list(default_headers) + [
+    'authorization',
+    'content-type',
 ]
