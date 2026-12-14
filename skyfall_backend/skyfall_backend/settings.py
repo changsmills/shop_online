@@ -116,19 +116,17 @@ AUTH_USER_MODEL = 'users.User'  # Sio 'products.Profile'!
 
 
 MIDDLEWARE = [
-   # 'debug_toolbar.middleware.DebugToolbarMiddleware', 
-    'corsheaders.middleware.CorsMiddleware',
-   # 'skyfall_backend.middleware.RemoveServerHeaderMiddleware',
-    'whitenoise.middleware.WhiteNoiseMiddleware', # 🔥 ONGEZA HII! (Inapaswa kuwa chini ya SecurityMiddleware)
     'django.middleware.security.SecurityMiddleware',
+    'corsheaders.middleware.CorsMiddleware',
+    'whitenoise.middleware.WhiteNoiseMiddleware',
     'django.contrib.sessions.middleware.SessionMiddleware',
     'django.middleware.common.CommonMiddleware',
     'django.middleware.csrf.CsrfViewMiddleware',
     'django.contrib.auth.middleware.AuthenticationMiddleware',
     'django.contrib.messages.middleware.MessageMiddleware',
     'django.middleware.clickjacking.XFrameOptionsMiddleware',
-     'allauth.account.middleware.AccountMiddleware',
-
+    'allauth.account.middleware.AccountMiddleware',
+    'skyfall_backend.middleware.RemoveServerHeaderMiddleware',
 ]
 
 ROOT_URLCONF = 'skyfall_backend.urls'
