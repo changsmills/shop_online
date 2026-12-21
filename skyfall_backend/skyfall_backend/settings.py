@@ -430,16 +430,3 @@ INTERNAL_IPS = [
     "localhost",
 ]
 
-CSP_SCRIPT_SRC = (
-    "'self'",
-    "'unsafe-inline'",
-    "'unsafe-eval'",
-    "https://accounts.google.com",
-    "https://*.googleapis.com",
-    "https://static.cloudflareinsights.com",
-)
-
-CORS_ALLOW_HEADERS = list(default_headers) + [
-    'authorization',
-    'content-type',
-]

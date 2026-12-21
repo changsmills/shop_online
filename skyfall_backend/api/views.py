@@ -29,6 +29,8 @@ from django.db.models.functions import TruncDate
 from django.utils import timezone
 from datetime import timedelta
 from rest_framework.parsers import MultiPartParser, FormParser # 🔥 Ongeza hii juu
+import requests
+import os
 
 
 
@@ -1076,17 +1078,43 @@ class SellerOTPRequestView(APIView):
         )
         print(f"✅ [SellerOTPRequest] OTP imehifadhiwa kwenye database.")
 
-        # 5. Tuma kwa email
+        # 5. Tuma kwa email kwa kutumia SendGrid HTTP API (bandari 443)
         try:
-            send_mail(
-                subject='Seller Verification OTP',
-                message=f'Your OTP to verify your Seller account is: {otp}\n\nThis OTP will expire in 5 minutes.',
-                from_email=settings.DEFAULT_FROM_EMAIL,
-                recipient_list=[email],
-                fail_silently=False,
+            import os
+            import requests
+
+            api_key = os.getenv('SENDGRID_API_KEY')
+            if not api_key:
+                raise Exception("SENDGRID_API_KEY haipo kwenye environment variables")
+
+            response = requests.post(
+                "https://api.sendgrid.com/v3/mail/send",
+                headers={
+                    "Authorization": f"Bearer {api_key}",
+                    "Content-Type": "application/json",
+                },
+                json={
+                    "personalizations": [
+                        {"to": [{"email": email}]}
+                    ],
+                    "from": {"email": settings.DEFAULT_FROM_EMAIL},
+                    "subject": "Seller Verification OTP",
+                    "content": [
+                        {
+                            "type": "text/plain",
+                            "value": f"Your OTP to verify your Seller account is: {otp}\n\nThis OTP will expire in 5 minutes."
+                        }
+                    ],
+                },
+                timeout=10,
             )
+
+            if response.status_code not in [200, 201, 202]:
+                raise Exception(f"SendGrid error: {response.status_code} - {response.text}")
+
             print(f"✅ [SellerOTPRequest] Email imetumwa kwa {email} na OTP: {otp}")
             return Response({'detail': 'OTP sent to your email successfully'}, status=200)
+
         except Exception as e:
             print(f"❌ [SellerOTPRequest] Email failed: {e}")
             return Response({'detail': f'Failed to send email: {str(e)}'}, status=500)
