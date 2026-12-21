@@ -771,7 +771,7 @@ useEffect(() => {
                 <div>
                   <h4 className="text-base font-semibold text-black dark:text-white border-l-[3px] border-orange-500 pl-3 mb-4">{t('contact_us')}</h4>
                   <ul className="list-none p-0 m-0 space-y-3">
-                    <li><a href="https://wa.me/255..." className="text-sm text-gray-600 dark:text-gray-400 hover:text-orange-500">{t('chat_whatsapp')}</a></li>
+                    <li><a href="https://wa.me/255754394845" className="text-sm text-gray-600 dark:text-gray-400 hover:text-orange-500">{t('chat_whatsapp')}</a></li>
                     <li><Link to="/contact-us" className="text-sm text-gray-600 dark:text-gray-400 hover:text-orange-500">{t('email_us')}</Link></li>
                     <li><Link to="/office-location" className="text-sm text-gray-600 dark:text-gray-400 hover:text-orange-500">{t('our_offices')}</Link></li>
                   </ul>
