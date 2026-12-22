@@ -6,14 +6,14 @@ import {
   Trash2, ShoppingBag, Store, Minus, Plus, 
   ChevronLeft, Bell, Search, ShieldCheck,
   LayoutDashboard, MessageSquare, ClipboardList, BarChart3, Settings, Menu, Home, User, X,
-  ShoppingCart // 🔥 Ongeza hii
+  ShoppingCart
 } from 'lucide-react';
 import UserTools from '../components/UserTools';
 import api from "../axiosConfig";
 
 export default function CartPage({ session }) {
   const [isExpanded, setIsExpanded] = useState(false); 
-  const [searchQuery, setSearchQuery] = useState(""); // 🔥 State ya kutafuta
+  const [searchQuery, setSearchQuery] = useState("");
   const { cartItems, removeFromCart, updateQuantity } = useCart();
   const navigate = useNavigate();
   const location = useLocation();
@@ -24,10 +24,16 @@ export default function CartPage({ session }) {
     return () => clearTimeout(timer);
   }, []);
 
-  const totalAmount = cartItems.reduce((acc, item) => acc + (item.price * item.quantity), 0);
+  // 🔥 Bei sahihi kwa kila item (original_price kama ipo > 0, vinginevyo price)
+  const getEffectivePrice = (item) => {
+    const discountPrice = parseFloat(item.original_price) || 0;
+    const normalPrice = parseFloat(item.price) || 0;
+    return discountPrice > 0 ? discountPrice : normalPrice;
+  };
+
+  const totalAmount = cartItems.reduce((acc, item) => acc + (getEffectivePrice(item) * item.quantity), 0);
   const totalItems = cartItems.reduce((acc, item) => acc + item.quantity, 0);
 
-  // 🔥 LOGIC YA KUTAFUTA (SEARCH FILTER)
   const filteredCartItems = cartItems.filter(item => 
     item.name.toLowerCase().includes(searchQuery.toLowerCase())
   );
@@ -54,20 +60,18 @@ export default function CartPage({ session }) {
       alert("Kikapu chako kiko tupu!");
       return;
     }
-
     const token = localStorage.getItem("access_token");
     if (!token) {
       navigate('/dashboard/login', { state: { from: '/checkout' } });
       return;
     }
-
     navigate('/checkout');
   };
 
   const sidebarItems = [
     { icon: <LayoutDashboard size={20} />, path: '/dashboard', label: 'Dashboard' },
     { icon: <MessageSquare size={20} />, path: '/dashboard/messages', label: 'Messages' },
-    { icon: <ShoppingCart size={20} />, path: '/cart', label: 'Cart' }, // 🔥 Ongeza hii
+    { icon: <ShoppingCart size={20} />, path: '/cart', label: 'Cart' },
     { icon: <ClipboardList size={20} />, path: '/dashboard/orders', label: 'Orders' },
     { icon: <BarChart3 size={20} />, path: '/dashboard/analytics', label: 'Analytics' },
     { icon: <Settings size={20} />, path: '/dashboard/settings', label: 'Settings' },
@@ -75,12 +79,8 @@ export default function CartPage({ session }) {
 
   return (
     <div className="flex flex-col h-screen bg-gray-50 dark:bg-[#0f172a] text-gray-900 dark:text-gray-100 font-sans overflow-hidden">
-      
-      {/* HEADER */}
       <header className="flex justify-between items-center px-4 py-3 md:px-6 border-b border-gray-200 dark:border-slate-700 bg-white dark:bg-[#1e293b] z-[100] shrink-0">
         <div className="flex items-center gap-4 flex-1">
-          
-          {/* 🔥 HAMBURGER MENU */}
           <button 
             onClick={() => setIsExpanded(!isExpanded)}
             className="p-1 text-gray-500 hover:text-[#ff6a00] transition-colors shrink-0"
@@ -93,13 +93,12 @@ export default function CartPage({ session }) {
             Skyfall
           </Link>
           
-          {/* 🔥 SEARCH BAR INAYOFANYA KAZI */}
           <div className="flex-1 flex items-center bg-gray-100 dark:bg-slate-800 px-3 py-1.5 rounded-lg ml-2 md:ml-4 max-w-md">
             <Search size={16} className="text-gray-400 shrink-0" />
             <input 
               type="text" 
               value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)} // 🔥 Inabadilisha searchQuery
+              onChange={(e) => setSearchQuery(e.target.value)}
               placeholder="Search your cart items..." 
               className="bg-transparent border-none outline-none ml-2 text-sm text-gray-700 dark:text-gray-200 w-full"
             />
@@ -113,8 +112,6 @@ export default function CartPage({ session }) {
       </header>
 
       <div className="flex flex-1 overflow-hidden relative">
-        
-        {/* SIDEBAR */}
         <aside 
           className={`fixed top-[57px] bottom-0 left-0 bg-white dark:bg-[#1e293b] border-r border-gray-200 dark:border-slate-700 z-[50] transition-transform duration-300 ease-in-out overflow-y-auto
             ${isExpanded ? 'translate-x-0 w-60' : '-translate-x-full w-60'}
@@ -150,7 +147,6 @@ export default function CartPage({ session }) {
           </div>
         </aside>
 
-        {/* OVERLAY */}
         {isExpanded && (
           <div 
             className="fixed inset-0 top-[57px] bg-black/50 z-[40] md:hidden"
@@ -158,10 +154,8 @@ export default function CartPage({ session }) {
           />
         )}
 
-        {/* MAIN CONTENT */}
         <main className="flex-1 p-4 md:p-6 bg-gray-50 dark:bg-[#0f172a] overflow-y-auto pb-6">
           <div className="max-w-[1100px] mx-auto">
-            
             <h2 className="text-xl md:text-2xl font-extrabold mb-6 text-gray-900 dark:text-white">
               Shopping Cart ({filteredCartItems.length})
             </h2>
@@ -174,21 +168,19 @@ export default function CartPage({ session }) {
               </div>
             ) : filteredCartItems.length === 0 ? (
               <div className="text-center py-16 px-4 bg-white dark:bg-[#1e293b] rounded-2xl border border-gray-200 dark:border-slate-700 shadow-sm">
-  <ShoppingBag size={64} className="text-gray-300 dark:text-slate-600 mx-auto mb-4" />
-  <h3 className="text-lg font-bold text-gray-800 dark:text-gray-200 mb-6">
-    {searchQuery ? "No items match your search." : "Your cart is empty!"}
-  </h3>
-  <button 
-    onClick={() => navigate('/dashboard')}
-    className="px-6 py-3 bg-[#ff6a00] text-white font-bold rounded-full hover:bg-orange-600 transition-colors"
-  >
-    Start Shopping
-  </button>
-</div>
+                <ShoppingBag size={64} className="text-gray-300 dark:text-slate-600 mx-auto mb-4" />
+                <h3 className="text-lg font-bold text-gray-800 dark:text-gray-200 mb-6">
+                  {searchQuery ? "No items match your search." : "Your cart is empty!"}
+                </h3>
+                <button 
+                  onClick={() => navigate('/dashboard')}
+                  className="px-6 py-3 bg-[#ff6a00] text-white font-bold rounded-full hover:bg-orange-600 transition-colors"
+                >
+                  Start Shopping
+                </button>
+              </div>
             ) : (
               <div className="flex flex-col md:flex-row gap-6 items-start">
-                  
-                {/* LIST YA BIDHAA (INACHUJWA) */}
                 <div className="flex-1 flex flex-col bg-white dark:bg-[#1e293b] rounded-xl border border-gray-200 dark:border-slate-700 overflow-hidden shadow-sm">
                   <div className="px-5 py-3 border-b border-gray-100 dark:border-slate-700 flex items-center gap-2 font-bold text-sm text-gray-800 dark:text-gray-200">
                     <Store size={18} className="text-[#ff6a00]" />
@@ -225,7 +217,7 @@ export default function CartPage({ session }) {
                         
                         <div className="flex justify-between items-center mt-3">
                           <span className="text-base md:text-lg font-extrabold text-[#ff6a00]">
-                            TSH {Number(item.price).toLocaleString()}
+                            TSH {Number(getEffectivePrice(item)).toLocaleString()}
                           </span>
                           
                           <div className="flex items-center border border-gray-300 dark:border-slate-600 rounded-lg overflow-hidden">
@@ -261,7 +253,6 @@ export default function CartPage({ session }) {
                   ))}
                 </div>
 
-                {/* SUMMARY CARD (Desktop) */}
                 <div className="hidden md:block w-[340px] bg-white dark:bg-[#1e293b] p-6 rounded-xl border border-gray-200 dark:border-slate-700 sticky top-6 shadow-sm">
                   <h3 className="text-lg font-extrabold mb-5 text-gray-900 dark:text-white">Order Summary</h3>
                   
@@ -300,7 +291,6 @@ export default function CartPage({ session }) {
         </main>
       </div>
 
-      {/* MOBILE BOTTOM CHECKOUT BAR */}
       {!loading && cartItems.length > 0 && (
         <div className="fixed bottom-0 left-0 right-0 md:hidden bg-white dark:bg-[#1e293b] px-4 py-3 pb-[calc(0.75rem+env(safe-area-inset-bottom,0px))] border-t border-gray-200 dark:border-slate-700 shadow-[0_-4px_10px_rgba(0,0,0,0.05)] z-[1000] flex justify-between items-center">
           <div className="flex flex-col">

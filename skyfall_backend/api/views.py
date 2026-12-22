@@ -1627,8 +1627,6 @@ class ProductReviewViewSet(viewsets.ModelViewSet):
             pass
 
 
-
-
 class NotificationViewSet(viewsets.ViewSet):
     """
     Endpoint ya notifications (kwa sasa inatumia Orders kama notifications)

@@ -135,6 +135,13 @@ const ProductSelectionDrawer = ({
     const sizes = currentColorVar ? getSizesFromVariation(currentColorVar) : [];
     const hasSizes = sizes.length > 0;
 
+    // 🔥 Helper ya bei ya punguzo (original_price kama ipo > 0, vinginevyo price)
+const getDiscountPrice = (basePrice) => {
+  const discount = parseFloat(product?.original_price) || 0;
+  const normal = parseFloat(basePrice) || parseFloat(product?.price) || 0;
+  return discount > 0 ? discount : normal;
+};
+
     useEffect(() => {
         if (isOpen && variations.length > 0) {
             const colorToSelect = initialColor || Object.keys(colorVariations)[0];
@@ -165,25 +172,24 @@ const ProductSelectionDrawer = ({
     }, [isOpen]);
 
     const totals = React.useMemo(() => {
-        let totalQty = 0;
-        let totalPrice = 0;
-        Object.entries(selectedItems).forEach(([itemKey, qty]) => {
-            if (qty > 0) {
-                const parts = itemKey.split('::');
-                const realVariantId = parts[0];
-                const variant = variations.find(v => String(v.id) === String(realVariantId))
-                              || (String(currentColorVar?.id) === String(realVariantId) ? currentColorVar : null);
-                let unitPrice = Number(currentUnitPrice) || 0;
-                const variantPrice = Number(variant?.price);
-                if (variantPrice > 0) {
-                    unitPrice = variantPrice;
-                }
-                totalQty += Number(qty);
-                totalPrice += Number(qty) * unitPrice;
-            }
-        });
-        return { totalQty, totalPrice };
-    }, [selectedItems, variations, currentColorVar, currentUnitPrice, product?.price]);
+    let totalQty = 0;
+    let totalPrice = 0;
+    Object.entries(selectedItems).forEach(([itemKey, qty]) => {
+        if (qty > 0) {
+            const parts = itemKey.split('::');
+            const realVariantId = parts[0];
+            const variant = variations.find(v => String(v.id) === String(realVariantId))
+                          || (String(currentColorVar?.id) === String(realVariantId) ? currentColorVar : null);
+            
+            // 🔥 Bei sahihi: original_price kama ipo, vinginevyo variant.price / product.price
+            const unitPrice = getDiscountPrice(variant?.price || currentUnitPrice || product?.price);
+            
+            totalQty += Number(qty);
+            totalPrice += Number(qty) * unitPrice;
+        }
+    });
+    return { totalQty, totalPrice };
+}, [selectedItems, variations, currentColorVar, currentUnitPrice, product?.price, product?.original_price]);
 
     const getQuantityForSize = (size) => {
         if (!currentColorVar) return 0;
@@ -311,7 +317,7 @@ const ProductSelectionDrawer = ({
                 return;
             }
             const selectedColorValue = variant.color_name || selectedColor || 'Standard';
-            const unitPrice = Number(currentUnitPrice) || Number(variant?.price) || Number(product?.price) || 0;
+            const unitPrice = getDiscountPrice(currentUnitPrice || variant?.price || product?.price);
             const finalSize = selectedSize || 'Free Size';
             const uniqueCartId = `${variant.id}_${finalSize}_${selectedColorValue}`.replace(/\s/g, '_');
             let fullImageUrl = variant.color_image;
@@ -326,26 +332,27 @@ const ProductSelectionDrawer = ({
             if (!stockQty) stockQty = Number(variant.stock_quantity) || Number(product.stock_quantity) || 0;
 
             itemsToCart.push({
-                id: product.id,
-                productId: product.id,
-                product_id: product.id,
-                name: product.name,
-                product_name: product.name,
-                sku: variant?.sku || product.sku || '',
-                category_name: product.category_name || '',
-                selected_color: selectedColorValue,
-                selected_size: finalSize,
-                quantity: Number(qty),
-                price: unitPrice,
-                image: fullImageUrl || productImage,
-                product_image: fullImageUrl || productImage,
-                cover_image_url: fullImageUrl || product?.cover_image_url || productImage,
-                variant_id: variant.id,
-                store_id: product.store_id,
-                stock_quantity: stockQty, 
-                uniqueCartId: uniqueCartId,
-                added_at: new Date().toISOString()
-            });
+    id: product.id,
+    productId: product.id,
+    product_id: product.id,
+    name: product.name,
+    product_name: product.name,
+    sku: variant?.sku || product.sku || '',
+    category_name: product.category_name || '',
+    selected_color: selectedColorValue,
+    selected_size: finalSize,
+    quantity: Number(qty),
+    price: unitPrice,                                        // 🔥 17,500 (bei ya punguzo)
+    original_price: parseFloat(product?.original_price) || 0, // 🔥 25,000 (bei ya awali kwa display)
+    image: fullImageUrl || productImage,
+    product_image: fullImageUrl || productImage,
+    cover_image_url: fullImageUrl || product?.cover_image_url || productImage,
+    variant_id: variant.id,
+    store_id: product.store_id,
+    stock_quantity: stockQty, 
+    uniqueCartId: uniqueCartId,
+    added_at: new Date().toISOString()
+});
         });
         if (itemsToCart.length > 0) {
             const existingCart = JSON.parse(localStorage.getItem('alibaba_cart') || '[]');
@@ -416,7 +423,7 @@ const ProductSelectionDrawer = ({
                     <div className="p-5 px-6 flex-1 overflow-y-auto min-h-0 bg-white dark:bg-gray-800 [&::-webkit-scrollbar]:w-1 [&::-webkit-scrollbar-track]:bg-gray-100 dark:[&::-webkit-scrollbar-track]:bg-gray-800 [&::-webkit-scrollbar-thumb]:bg-[#ff4e00] [&::-webkit-scrollbar-thumb]:rounded-full">
                         <div className="mb-6 text-gray-900 dark:text-gray-200">
                             <h2 className="text-xl font-bold mb-2">{capitalizeFirstLetter(product?.name)}</h2>
-                            <div className="text-2xl font-bold text-[#ff4e00]">TSH {formatPrice(product?.price)}</div>
+                         <div className="text-2xl font-bold text-[#ff4e00]">TSH {formatPrice(getDiscountPrice(product?.price))}</div>
                         </div>
 
                         {/* Color Selection */}
@@ -448,8 +455,7 @@ const ProductSelectionDrawer = ({
                                             String(v.size_value) === String(size)
                                         );
                                         const variantId = specificVariation ? `${specificVariation.id}::${size}` : `${currentColorVar.id}::${size}`;
-                                        const unitPrice = Number(specificVariation?.price) || Number(currentColorVar.price) || Number(product?.price) || 0;
-
+                                        const unitPrice = getDiscountPrice(specificVariation?.price || currentColorVar.price || product?.price);
                                         return (
                                             <div key={size} className={`flex items-center justify-between p-3 rounded-lg border transition-all ${qty > 0 ? 'border-[#ff4e00] bg-orange-50 dark:bg-gray-700' : 'border-gray-200 dark:border-gray-600 bg-gray-50 dark:bg-gray-700'}`}>
                                                 <div className="flex-1 flex items-center gap-2 flex-wrap">
@@ -477,8 +483,7 @@ const ProductSelectionDrawer = ({
                                 <div className="flex items-center justify-between p-3 rounded-lg border border-gray-200 dark:border-gray-600 bg-gray-50 dark:bg-gray-700">
                                     <div className="flex-1">
                                         <div className="font-bold text-base text-gray-900 dark:text-gray-200">Standard Size</div>
-                                        <div className="text-xs text-gray-500 dark:text-gray-400 mt-0.5">TSH {formatPrice(currentColorVar.price || product?.price)}</div>
-                                    </div>
+                                    <div className="text-xs text-gray-500 dark:text-gray-400 mt-0.5">TSH {formatPrice(getDiscountPrice(currentColorVar.price || product?.price))}</div>                                    </div>
                                     <div className="flex items-center gap-2.5">
                                         <button className="w-8 h-8 rounded-md border border-gray-300 dark:border-gray-500 bg-white dark:bg-gray-600 font-bold text-lg flex items-center justify-center text-gray-800 dark:text-gray-200 transition-all disabled:bg-gray-100 dark:disabled:bg-gray-800 disabled:text-gray-400 dark:disabled:text-gray-600 disabled:cursor-not-allowed enabled:hover:bg-gray-50 dark:enabled:hover:bg-gray-500 enabled:hover:border-[#ff4e00]" onClick={() => handleQtyChange({ id: currentColorVar.id }, -1)} disabled={selectedItems[currentColorVar.id] === 0}>−</button>
                                         <input type="number" className="w-[55px] text-center border border-gray-300 dark:border-gray-500 rounded-md p-2 text-sm outline-none bg-white dark:bg-gray-600 text-gray-900 dark:text-gray-200 focus:border-[#ff4e00]" value={selectedItems[currentColorVar.id] || 0} onChange={(e) => { const val = parseInt(e.target.value) || 0; handleQtyChange({ id: currentColorVar.id }, val - (selectedItems[currentColorVar.id] || 0)); }} />
@@ -527,7 +532,7 @@ const ProductSelectionDrawer = ({
                             </div>
                             <div className="flex-1">
                                 <h4 className="text-sm font-semibold mb-1 text-gray-900 dark:text-gray-200">{capitalizeFirstLetter(product?.name)}</h4>
-                                <div className="text-lg font-bold text-[#ff4e00]">TSH {formatPrice(product?.price)}</div>
+                              <div className="text-lg font-bold text-[#ff4e00]">TSH {formatPrice(getDiscountPrice(product?.price))}</div>
                             </div>
                         </div>
 
@@ -558,8 +563,7 @@ const ProductSelectionDrawer = ({
                                             String(v.size_value) === String(size)
                                         );
                                         const variantId = specificVariation ? `${specificVariation.id}::${size}` : `${currentColorVar.id}::${size}`;
-                                        const unitPrice = Number(specificVariation?.price) || Number(currentColorVar.price) || Number(product?.price) || 0;
-                                        
+                                        const unitPrice = getDiscountPrice(specificVariation?.price || currentColorVar.price || product?.price);                                        
                                         return (
                                             <div key={size} className={`flex flex-wrap items-center justify-between p-2 sm:p-3 rounded-lg border transition-all gap-2 ${qty > 0 ? 'border-[#ff4e00] bg-orange-50 dark:bg-gray-700' : 'border-gray-200 dark:border-gray-600 bg-gray-50 dark:bg-gray-700'}`}>
                                                 <div className="flex-1 flex items-center gap-1.5 sm:gap-2 flex-wrap min-w-[50%]">
@@ -586,8 +590,7 @@ const ProductSelectionDrawer = ({
                                 <div className="flex flex-wrap items-center justify-between p-2 sm:p-3 rounded-lg border border-gray-200 dark:border-gray-600 bg-gray-50 dark:bg-gray-700 gap-2">
                                     <div className="flex-1 min-w-[50%]">
                                         <div className="font-bold text-xs sm:text-base text-gray-900 dark:text-gray-200">Standard Size</div>
-                                        <div className="text-[10px] sm:text-xs text-gray-500 dark:text-gray-400">{`TSH ${formatPrice(currentColorVar.price || product?.price)}`}</div>
-                                    </div>
+                                       <div className="text-[10px] sm:text-xs text-gray-500 dark:text-gray-400">{`TSH ${formatPrice(getDiscountPrice(currentColorVar.price || product?.price))}`}</div>                                    </div>
                                     <div className="flex items-center gap-1.5 sm:gap-2.5 ml-auto">
                                         <button className="w-7 h-7 sm:w-8 sm:h-8 rounded-md border border-gray-300 dark:border-gray-500 bg-white dark:bg-gray-600 font-bold text-base sm:text-lg flex items-center justify-center text-gray-800 dark:text-gray-200 transition-all disabled:bg-gray-100 dark:disabled:bg-gray-800 disabled:text-gray-400 dark:disabled:text-gray-600 disabled:cursor-not-allowed enabled:hover:bg-gray-50 dark:enabled:hover:bg-gray-500 enabled:hover:border-[#ff4e00]" onClick={() => handleQtyChange({ id: currentColorVar.id }, -1)} disabled={selectedItems[currentColorVar.id] === 0}>−</button>
                                         <input type="number" className="w-[40px] sm:w-[55px] text-center border border-gray-300 dark:border-gray-500 rounded-md p-1 sm:p-2 text-xs sm:text-sm outline-none bg-white dark:bg-gray-600 text-gray-900 dark:text-gray-200 focus:border-[#ff4e00]" value={selectedItems[currentColorVar.id] || 0} onChange={(e) => { const val = parseInt(e.target.value) || 0; handleQtyChange({ id: currentColorVar.id }, val - (selectedItems[currentColorVar.id] || 0)); }} />

@@ -177,6 +177,13 @@ const [showRequestForm, setShowRequestForm] = useState(false);
   const wholesaleTiers = useMemo(() => parseJsonData(product?.price_tiers || product?.wholesale_tiers, []), [product]);
   const audience = useMemo(() => parseJsonData(product?.target_audience, []), [product]);
 
+  // 🔥 Helper ya bei ya punguzo (WEKA JUU KABLA YA variationsByColor)
+const getDiscountPrice = (basePrice) => {
+  const discount = parseFloat(product?.original_price) || 0;
+  const normal = parseFloat(basePrice) || parseFloat(product?.price) || 0;
+  return discount > 0 ? discount : normal;
+};
+
   const variationsByColor = useMemo(() => {
     const grouped = {};
     productVariations.forEach(v => {
@@ -207,10 +214,10 @@ const [showRequestForm, setShowRequestForm] = useState(false);
           : (v.stock_quantity || 0);
 
         grouped[colorName].sizesMap[sizeKey] = {
-          price: Number(v.price) || 0,
-          stock: stockForSize,
-          variationId: v.id,
-        };
+        price: getDiscountPrice(v.price), // 🔥 Bei ya punguzo
+        stock: stockForSize,
+        variationId: v.id,
+       };
       }
     });
     return grouped;
@@ -238,11 +245,11 @@ const [showRequestForm, setShowRequestForm] = useState(false);
     });
   }, [selectedColor, variationsByColor]);
 
-  const getPriceForSize = (color, size) => {
-    const colorData = variationsByColor[color];
-    if (!colorData?.sizesMap?.[size]) return Number(product?.price) || 0;
-    return colorData.sizesMap[size].price;
-  };
+const getPriceForSize = (color, size) => {
+  const colorData = variationsByColor[color];
+  if (!colorData?.sizesMap?.[size]) return getDiscountPrice(product?.price);
+  return getDiscountPrice(colorData.sizesMap[size].price);
+};
 
   const getStockForSize = (color, size) => {
     const colorData = variationsByColor[color];
@@ -277,15 +284,15 @@ const [showRequestForm, setShowRequestForm] = useState(false);
     return selectedVariationObj?.stock_quantity || product?.stock_quantity || 0;
   }, [selectedVariationObj, product, selectedColor, selectedSize]);
 
-  const currentPrice = useMemo(() => {
-    if (selectedColor && selectedSize) {
-      const priceFromMap = getPriceForSize(selectedColor, selectedSize);
-      if (priceFromMap > 0) return priceFromMap;
-    }
-    const variationPrice = parseFloat(selectedVariationObj?.price);
-    if (variationPrice > 0) return variationPrice;
-    return parseFloat(product?.price) || 0;
-  }, [selectedColor, selectedSize, variationsByColor, selectedVariationObj, product]);
+const currentPrice = useMemo(() => {
+  if (selectedColor && selectedSize) {
+    const priceFromMap = getPriceForSize(selectedColor, selectedSize);
+    if (priceFromMap > 0) return priceFromMap;
+  }
+  const variationPrice = parseFloat(selectedVariationObj?.price);
+  if (variationPrice > 0) return getDiscountPrice(variationPrice);
+  return getDiscountPrice(product?.price);
+}, [selectedColor, selectedSize, variationsByColor, selectedVariationObj, product]);
 
   const currentSpecs = useMemo(() => {
     if (selectedVariationObj && selectedVariationObj.attributes) {
@@ -321,8 +328,9 @@ const [showRequestForm, setShowRequestForm] = useState(false);
     return currentPrice;
   }, [totalQuantity, product, wholesaleTiers, currentPrice]);
 
-  const totalBill = useMemo(() => currentUnitPrice * totalQuantity, [currentUnitPrice, totalQuantity]);
-  const formatPrice = (price) => (price ? Number(price).toLocaleString() : "0");
+const totalBill = useMemo(() => currentUnitPrice * totalQuantity, [currentUnitPrice, totalQuantity]);
+const formatPrice = (price) => (price ? Number(price).toLocaleString() : "0");
+
 
   const selectVariationAndOpenDrawer = (variation, action = 'order') => {
     if (!variation) return;
@@ -479,19 +487,20 @@ const [showRequestForm, setShowRequestForm] = useState(false);
           fullImageUrl = `${CLOUDINARY_BASE_URL}/${variant.color_image}`;
       }
 
-      itemsToProcess.push({
+     itemsToProcess.push({
         id: product.id,
         variant_id: variant.id,
         name: product.name,
         selected_color: variant.color_name || 'Standard',
         selected_size: selectedSizeFromKey || 'Free Size',
         quantity: qty,
-        price: Number(variant.price) || Number(product?.price) || 0, 
+        price: getDiscountPrice(variant.price || product?.price),
+        original_price: parseFloat(product?.original_price) || 0,
         cover_image_url: fullImageUrl || product?.cover_image_url || product?.cover_image,
         image: fullImageUrl || product?.cover_image_url || product?.cover_image,
         store_id: product.store_id
       });
-    });
+    }); // 🔥 hii inafunga forEach
 
     if (itemsToProcess.length === 0) {
       toast.error("Hakuna bidhaa zilizochaguliwa");
