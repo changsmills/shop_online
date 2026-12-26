@@ -413,6 +413,14 @@ class LeafCategory(models.Model):
 
 # --- PROFILE ---
 class Profile(models.Model):
+    ROLE_CHOICES = [
+        ('super_admin', 'Super Admin'),
+        ('admin', 'Admin'),
+        ('supplier', 'Supplier'),
+        ('buyer', 'Buyer'),
+        ('agent', 'Agent'),  # 🔥 Winga
+    ]
+    
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
     user = models.OneToOneField(User, on_delete=models.CASCADE, null=True, blank=True, related_name='profile')
     full_name = models.CharField(max_length=255)
@@ -421,11 +429,10 @@ class Profile(models.Model):
     username = models.CharField(max_length=150, blank=True, null=True, unique=True)
     bio = models.TextField(blank=True, null=True)
     email = models.EmailField(blank=True, null=True)
-    role = models.CharField(max_length=50, blank=True, null=True)
-    is_otp_verified = models.BooleanField(default=False)  # 🔥 ONGEZA HII!
+    role = models.CharField(max_length=50, choices=ROLE_CHOICES, blank=True, null=True)  # 🔥 HAPA
+    is_otp_verified = models.BooleanField(default=False)
     latitude = models.DecimalField(max_digits=9, decimal_places=6, null=True, blank=True)
     longitude = models.DecimalField(max_digits=9, decimal_places=6, null=True, blank=True)
-
 
     class Meta:
         db_table = 'profiles'
@@ -1013,3 +1020,140 @@ class ProductReview(models.Model):
 
     def __str__(self):
         return f"{self.user.full_name or self.user.username} - {self.product.name} ({self.rating} Stars)"
+
+# ============================================================
+# 🔥 AGENT (WINGA) MODELS
+# ============================================================
+
+class Agent(models.Model):
+    """Winga / Mdalali anayeunganisha wateja na maduka."""
+    STATUS_CHOICES = [
+        ('pending', 'Pending'),
+        ('active', 'Active'),
+        ('suspended', 'Suspended'),
+    ]
+
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    profile = models.OneToOneField(Profile, on_delete=models.CASCADE, related_name='agent_profile')
+
+    is_verified = models.BooleanField(default=False)
+    location = models.CharField(max_length=100, blank=True, null=True)
+    rating = models.DecimalField(max_digits=3, decimal_places=2, default=0)
+    deals_closed = models.IntegerField(default=0)
+    clients_served = models.IntegerField(default=0)
+    verified_stores = models.IntegerField(default=0)
+    experience_years = models.IntegerField(default=0)
+    followers_count = models.IntegerField(default=0)
+
+    specialization = models.CharField(max_length=150, blank=True, null=True)
+    category = models.ForeignKey(Category, on_delete=models.SET_NULL, null=True, blank=True, related_name='agents')
+
+    messenger_url = models.URLField(max_length=500, blank=True, null=True)
+    bio_sw = models.TextField(blank=True, null=True)
+    tweet = models.TextField(blank=True, null=True)
+    tweet_sw = models.TextField(blank=True, null=True)
+
+    # 🔥 FIELDS MPYA ZA APPLICATION
+    phone = models.CharField(max_length=50, blank=True, null=True)
+    physical_address = models.TextField(blank=True, null=True)
+    id_type = models.CharField(max_length=50, blank=True, null=True)
+    id_number = models.CharField(max_length=100, blank=True, null=True)
+    id_image_url = models.URLField(max_length=500, blank=True, null=True)
+    selfie_url = models.URLField(max_length=500, blank=True, null=True)
+    application_status = models.CharField(max_length=20, default='draft')
+    applied_at = models.DateTimeField(null=True, blank=True)
+
+    status = models.CharField(max_length=20, choices=STATUS_CHOICES, default='pending')
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        db_table = 'agents'
+        indexes = [
+            models.Index(fields=['profile']),
+            models.Index(fields=['is_verified']),
+            models.Index(fields=['status']),
+            models.Index(fields=['-rating']),
+            models.Index(fields=['-followers_count']),
+            models.Index(fields=['-deals_closed']),
+            models.Index(fields=['category']),
+            models.Index(fields=['location']),
+        ]
+
+    def __str__(self):
+        return self.profile.full_name or self.profile.username or str(self.id)
+
+
+class StoreAgentRequest(models.Model):
+    """Ombi la Winga kuunganishwa na Duka."""
+    STATUS_CHOICES = [
+        ('pending', 'Pending'),
+        ('approved', 'Approved'),
+        ('rejected', 'Rejected'),
+    ]
+
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    store = models.ForeignKey(StoreEngine, on_delete=models.CASCADE, related_name='agent_requests')
+    agent = models.ForeignKey(Agent, on_delete=models.CASCADE, related_name='store_requests')
+    status = models.CharField(max_length=20, choices=STATUS_CHOICES, default='pending')
+    message = models.TextField(blank=True, null=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+    responded_at = models.DateTimeField(null=True, blank=True)
+
+    # 🔥 FIELDS MPYA
+    phone = models.CharField(max_length=50, blank=True, null=True)
+    physical_address = models.TextField(blank=True, null=True)
+    id_type = models.CharField(max_length=50, blank=True, null=True)
+    id_number = models.CharField(max_length=100, blank=True, null=True)
+    id_image_url = models.URLField(max_length=500, blank=True, null=True)
+    selfie_url = models.URLField(max_length=500, blank=True, null=True)
+    specialization = models.CharField(max_length=150, blank=True, null=True)
+    experience_years = models.IntegerField(default=0)
+    category = models.ForeignKey(Category, on_delete=models.SET_NULL, null=True, blank=True)
+    service_type = models.CharField(max_length=50, blank=True, null=True)
+
+    class Meta:
+        db_table = 'store_agent_requests'
+        indexes = [
+            models.Index(fields=['store', 'status']),
+            models.Index(fields=['agent', 'status']),
+            models.Index(fields=['-created_at']),
+        ]
+        unique_together = ('store', 'agent')
+
+    def __str__(self):
+        return f"{self.agent} -> {self.store.store_name} ({self.status})"
+
+
+class AgentTestimonial(models.Model):
+    """Ushuhuda kutoka Duka kwa Winga."""
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    agent = models.ForeignKey(Agent, on_delete=models.CASCADE, related_name='testimonials')
+    store = models.ForeignKey(StoreEngine, on_delete=models.CASCADE, related_name='agent_testimonials')
+    is_verified_store = models.BooleanField(default=False)
+    rating = models.DecimalField(max_digits=3, decimal_places=2, default=0)
+    comment = models.TextField()
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        db_table = 'agent_testimonials'
+        ordering = ['-created_at']
+        indexes = [
+            models.Index(fields=['agent', '-created_at']),
+            models.Index(fields=['store']),
+            models.Index(fields=['rating']),
+        ]
+
+    def __str__(self):
+        return f"Testimonial for {self.agent} from {self.store.store_name}"
+
+class AgentReview(models.Model):
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    agent = models.ForeignKey(Agent, on_delete=models.CASCADE, related_name='reviews')
+    user = models.ForeignKey(Profile, on_delete=models.CASCADE, related_name='agent_reviews')
+    rating = models.IntegerField(default=5)
+    comment = models.TextField(blank=True, null=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        db_table = 'agent_reviews'
+        unique_together = ('agent', 'user')

@@ -225,16 +225,26 @@ useEffect(() => {
             const store = storeData[0];
             const storeId = store.id;
             const verificationStatus = store.verification_status || store.status;
-            if (verificationStatus === 'pending' || verificationStatus === 'unverified') navigate(`/store-pending/${storeId}`);
-            else navigate(`/dashboard/sellerboard/${storeId}`);
+            if (verificationStatus === 'pending' || verificationStatus === 'unverified') {
+              navigate(`/store-pending/${storeId}`);
+            } else {
+              navigate(`/dashboard/sellerboard/${storeId}`);
+            }
             return;
-          } else { navigate('/create-store'); return; }
+          } else {
+            navigate('/create-store');
+            return;
+          }
         }
         navigate('/dashboard/seller');
-      } else { navigate('/dashboard/register-supplier'); }
+      } else {
+        // 🔥 Badiliko: Nenda kwenye /dashboard/login
+        navigate('/dashboard/login');
+      }
     } catch (err) {
       console.error("🔥 Error:", err.response?.data || err.message);
-      navigate('/dashboard/register-supplier');
+      // 🔥 Badiliko: Kama kuna kosa, nenda /dashboard/login
+      navigate('/dashboard/login');
     }
   };
 

@@ -28,6 +28,10 @@ from api.views import (
     StoreStatusViewSet,
     ProductReviewViewSet,  
     NotificationViewSet,
+    AgentViewSet,
+    UploadIdImageView,
+    UploadSelfieView,
+    StoreAgentRequestViewSet,
 )
 
 router = DefaultRouter()
@@ -48,6 +52,9 @@ router.register(r'order-items', OrderItemViewSet)
 router.register(r'admin/stores', AdminStoreApprovalViewSet, basename='admin-store-approval')
 router.register(r'store-statuses', StoreStatusViewSet)
 router.register(r'product-reviews', ProductReviewViewSet)  # 🔥 ONGEZA HII
+router.register(r'agents', AgentViewSet, basename='agents')
+router.register(r'store-agent-requests', StoreAgentRequestViewSet, basename='store-agent-requests')
+
 
 
 urlpatterns = [
@@ -79,7 +86,8 @@ urlpatterns = [
     path('admin/analytics/', AdminAnalyticsView.as_view(), name='admin-analytics'),
     path('store-statuses/<uuid:pk>/increment-view/', StoreStatusViewSet.as_view({'post': 'increment_view'}), name='status-increment-view'),
     path('notifications/', NotificationViewSet.as_view({'get': 'list'}), name='notifications'),
-
+    path('upload-id/', UploadIdImageView.as_view(), name='upload-id'),
+    path('upload-selfie/', UploadSelfieView.as_view(), name='upload-selfie'),
 
 ]
 

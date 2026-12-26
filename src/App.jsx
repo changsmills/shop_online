@@ -9,6 +9,9 @@ import SupplierNotifications from './pages/SupplierNotifications';
 import SupplierOrders from './pages/SupplierOrders';
 import ForgotPassword from './pages/ForgotPassword';
 import AdApprovals from './pages/AdApprovals'; // 🔥 Ingiza
+import RegisterWinga from './pages/RegisterWinga';
+
+
 
 
 
@@ -16,7 +19,6 @@ import AdApprovals from './pages/AdApprovals'; // 🔥 Ingiza
 import Home from "./pages/Home"; 
 import Login from "./pages/Login"; 
 import Register from "./pages/Register";
-import SupplierAuth from './pages/SupplierAuth';
 import CreateStore from "./pages/CreateStore";
 import Dashboard from "./pages/Dashboard";
 import ProductManagement from "./pages/ProductManagement";
@@ -63,6 +65,8 @@ import AdminStores from './pages/AdminStores';
 import AdminOrders from './pages/AdminOrders';
 import api from './axiosConfig'; 
 import PricingPage from './pages/PricingPage';
+import Agents from './pages/Agents';
+import AgentProfile from './pages/AgentProfile';
 
 
 
@@ -237,7 +241,7 @@ function AppContent({ session }) {
         <Route path="/dashboard/supplier-notifications" element={<SupplierNotifications session={session} />} />
         
         <Route path="/advertise" element={session ? <AdvertisePage session={session} /> : <Navigate to="/dashboard/login" />} />
-        <Route path="/dashboard/settings" element={session ? <AccountSettings session={session} /> : <Navigate to="/dashboard/login" />} />
+        <Route path="/dashboard/settings" element={<AccountSettings session={session} />} />
         <Route path="/dashboard/messages" element={session ? <Messages session={session} /> : <Navigate to="/dashboard/login" />} />
         <Route path="/dashboard/notifications" element={<NotificationsPage session={session} />} />
 
@@ -246,7 +250,6 @@ function AppContent({ session }) {
         <Route path="/forgot-password" element={<ForgotPassword />} />
 
         <Route path="/dashboard/register" element={<Register />} />
-        <Route path="/dashboard/register-supplier" element={<SupplierAuth />} />
         
         <Route path="/dashboard/supplier-settings" element={<SupplierAccountSettings session={session} />} />
 
@@ -265,6 +268,10 @@ function AppContent({ session }) {
         <Route path="/category/:leafId" element={<CategoryProducts session={session} />} />
         <Route path="/store-pending/:storeId" element={<StorePending />} />
         <Route path="/admin/orders" element={<AdminOrders />} />
+        <Route path="/agents" element={<Agents />} />
+        <Route path="/agent/:id" element={<AgentProfile />} />
+        <Route path="/register-winga" element={<RegisterWinga />} />
+
 
 <Route 
   path="/admin/stores" 
@@ -291,32 +298,34 @@ function App() {
   const [session, setSession] = useState(null);
   const [loading, setLoading] = useState(true);
 
-  // ✅ BADILISHA: Kagua JWT Token kutoka localStorage badala ya Supabase
-  useEffect(() => {
-    const checkAuth = () => {
-      const token = localStorage.getItem("access_token");
-      if (token) {
-        // Kama token ipo, tunaweza kuwa na dummy user au kupiga /api/profile/ kwa maelezo
-        // Kwa sasa, tutumie dummy user ili UI isijue mtumiaji ameingia
-        setSession({ user: { email: "Mfanyabiashara@skyfall.com", id: "authenticated" } });
-      } else {
-        setSession(null);
-      }
-      setLoading(false);
-    };
+useEffect(() => {
+  const checkAuth = () => {
+    const token = localStorage.getItem("access_token");
+    if (token) {
+      setSession({ user: { email: "Mfanyabiashara@skyfall.com", id: "authenticated" } });
+    } else {
+      setSession(null);
+    }
+    setLoading(false);
+  };
 
-    checkAuth();
+  checkAuth();
 
-    // Sikiliza mabadiliko ya localStorage (ikiwa mtumiaji anatoka/kuingia kwenye tab nyingine)
-    const handleStorageChange = (e) => {
-      if (e.key === 'access_token') {
-        checkAuth();
-      }
-    };
-    window.addEventListener('storage', handleStorageChange);
-    
-    return () => window.removeEventListener('storage', handleStorageChange);
-  }, []);
+  // 🔥 ONGEZA HII: sikiliza event ya authChanged
+  window.addEventListener('authChanged', checkAuth);
+
+  const handleStorageChange = (e) => {
+    if (e.key === 'access_token') {
+      checkAuth();
+    }
+  };
+  window.addEventListener('storage', handleStorageChange);
+  
+  return () => {
+    window.removeEventListener('authChanged', checkAuth);  // 🔥 ONGEZA
+    window.removeEventListener('storage', handleStorageChange);
+  };
+}, []);
 
     if (loading) return (
     <div className="flex flex-col items-center justify-center h-screen space-y-4">

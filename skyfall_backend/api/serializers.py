@@ -12,7 +12,7 @@ from products.models import (
     ShippingMethod, Brand, Lead,
     ProductVariation ,
         Order,
-        StoreStatus, ProductReview,
+        StoreStatus, ProductReview, Agent, AgentTestimonial, StoreAgentRequest, AgentReview 
 
 )
 
@@ -479,3 +479,56 @@ class ProductReviewSerializer(serializers.ModelSerializer):
     def get_date(self, obj):
         # Format: "12 Jan, 2025"
         return obj.created_at.strftime("%d %b, %Y")
+
+
+
+class AgentTestimonialSerializer(serializers.ModelSerializer):
+    store_name = serializers.CharField(source='store.store_name', read_only=True)
+
+    class Meta:
+        model = AgentTestimonial
+        fields = ['id', 'store_name', 'is_verified_store', 'rating', 'comment', 'created_at']
+
+class AgentReviewSerializer(serializers.ModelSerializer):
+    user_name = serializers.CharField(source='user.full_name', read_only=True)
+
+    class Meta:
+        model = AgentReview
+        fields = ['id', 'agent', 'user', 'user_name', 'rating', 'comment', 'created_at']
+        read_only_fields = ['user', 'agent', 'created_at']  # 🔥 Ongeza created_at
+
+
+class AgentSerializer(serializers.ModelSerializer):
+    name = serializers.CharField(source='profile.full_name', read_only=True)
+    profile_image = serializers.URLField(source='profile.avatar_url', read_only=True)
+    bio = serializers.CharField(source='profile.bio', read_only=True)
+    profile_id = serializers.UUIDField(source='profile.id', read_only=True)
+    category_name = serializers.CharField(source='category.name', read_only=True)
+    category_name_sw = serializers.CharField(source='category.name_sw', read_only=True)
+    testimonials = AgentTestimonialSerializer(many=True, read_only=True)
+    reviews = AgentReviewSerializer(many=True, read_only=True)
+
+    class Meta:
+        model = Agent
+        fields = [
+            'id', 'profile_id', 'name', 'profile_image', 'bio', 'bio_sw',
+            'is_verified', 'location', 'rating', 'deals_closed',
+            'clients_served', 'verified_stores', 'experience_years',
+            'followers_count', 'specialization', 'category_id',
+            'category_name', 'category_name_sw', 'messenger_url',
+            'tweet', 'tweet_sw', 'status', 'testimonials', 'reviews',
+            # 🔥 FIELDS MPYA
+            'phone', 'physical_address', 'id_type', 'id_number',
+            'id_image_url', 'selfie_url', 'application_status', 'applied_at'
+        ]
+
+
+class StoreAgentRequestSerializer(serializers.ModelSerializer):
+    agent_name = serializers.CharField(source='agent.profile.full_name', read_only=True)
+    store_name = serializers.CharField(source='store.store_name', read_only=True)
+    category_name = serializers.CharField(source='category.name', read_only=True)
+
+    class Meta:
+        model = StoreAgentRequest
+        fields = '__all__'
+        read_only_fields = ['agent', 'status', 'created_at', 'responded_at']

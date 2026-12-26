@@ -28,7 +28,7 @@ export default function HelpCenter() {
   ];
 
   return (
-    <div className="max-w-[800px] mx-auto px-4 sm:px-5 py-8 sm:py-10 dark:bg-slate-900 min-h-screen">
+    <div className="max-w-[800px] mx-auto px-4 sm:px-5 py-8 sm:py-10 dark:bg-slate-900 min-h-screen font-sans">
 
       {/* ===== TITLE ===== */}
       <h1 className="text-2xl sm:text-[32px] font-bold mb-2.5 text-gray-900 dark:text-white flex items-center gap-2.5">

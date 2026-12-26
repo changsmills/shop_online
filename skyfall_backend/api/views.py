@@ -20,7 +20,7 @@ from rest_framework_simplejwt.tokens import RefreshToken
 from rest_framework.parsers import MultiPartParser, FormParser
 import cloudinary.uploader
 import math
-from django.db.models import Count, Sum, Q
+from django.db.models import Count, Sum, Q, Avg
 from django.db.models import Count 
  # ==========================================
 # 🔥 6. VIEWS ZA ANALYTICS (SITE VISITS)
@@ -51,7 +51,7 @@ import requests
 # 🔥 MODELS IMPORTS:
 from products.models import (
     Category, ProductVariation, SubCategory, ProductsEngine, LeafCategory, Advertisement, 
-    StoreEngine, ProductMedia, Message, ShippingMethod, Brand, Lead, Order, OrderItem,  SiteVisit, StoreStatus, ProductReview, 
+    StoreEngine, ProductMedia, Message, ShippingMethod, Brand, Lead, Order, OrderItem,  SiteVisit, StoreStatus, ProductReview, Agent, AgentReview, StoreAgentRequest,
 )
 
 # 🔥 ONGEZA HII IMPORT MUHIMU KABISA (Inaingiza ViewSet kutoka products.views):
@@ -67,7 +67,7 @@ from .serializers import (
     CategorySerializer, SubCategorySerializer,
     LeafCategorySerializer, AdvertisementSerializer,
     ProductMediaSerializer, MessageSerializer, ProfileSerializer,
-    ShippingMethodSerializer, BrandSerializer, LeadSerializer, OrderSerializer, OrderItemSerializer, StoreStatusSerializer,  ProductReviewSerializer, 
+    ShippingMethodSerializer, BrandSerializer, LeadSerializer, OrderSerializer, OrderItemSerializer, StoreStatusSerializer,  ProductReviewSerializer, AgentSerializer, AgentReviewSerializer, StoreAgentRequestSerializer,
 )
 
 User = get_user_model()
@@ -1689,3 +1689,215 @@ class NotificationViewSet(viewsets.ViewSet):
                 for order in queryset
             ]
         })
+
+class AgentViewSet(viewsets.ReadOnlyModelViewSet):
+    queryset = Agent.objects.filter(is_verified=True, status='active')\
+        .select_related('profile', 'category')\
+        .prefetch_related('testimonials__store', 'reviews__user')  # 🔥 ONGEZA reviews__user
+    serializer_class = AgentSerializer
+    permission_classes = [AllowAny]
+
+    def get_queryset(self):
+        qs = super().get_queryset()
+        location = self.request.query_params.get('location')
+        category = self.request.query_params.get('category')
+        search = self.request.query_params.get('search')
+
+        if location:
+            qs = qs.filter(location__icontains=location)
+        if category:
+            qs = qs.filter(category_id=category)
+        if search:
+            qs = qs.filter(profile__full_name__icontains=search) | qs.filter(specialization__icontains=search)
+        return qs
+
+    # 🔥 ONGEZA HII: POST /agents/<id>/reviews/
+    @action(detail=True, methods=['post'], url_path='reviews', permission_classes=[IsAuthenticated])
+    def add_review(self, request, pk=None):
+        agent = self.get_object()
+        serializer = AgentReviewSerializer(data=request.data)
+        if serializer.is_valid():
+            user_profile = request.user.profile
+            # Zuia kurate mara mbili
+            if AgentReview.objects.filter(agent=agent, user=user_profile).exists():
+                return Response(
+                    {"detail": "Umesharate winga huyu. Unaweza kubadilisha maoni yako."},
+                    status=status.HTTP_400_BAD_REQUEST
+                )
+            serializer.save(agent=agent, user=user_profile)
+            # Sasisha rating ya agent (average)
+            avg = agent.reviews.aggregate(avg=Avg('rating'))['avg'] or agent.rating
+            agent.rating = round(avg, 2)
+            agent.save(update_fields=['rating'])
+            return Response(serializer.data, status=status.HTTP_201_CREATED)
+        return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
+    
+
+
+# ==========================================
+# 🔥 UPLOAD ID IMAGE (NIDA/VOTER)
+# ==========================================
+class UploadIdImageView(APIView):
+    permission_classes = [IsAuthenticated]
+    parser_classes = [MultiPartParser, FormParser]
+
+    def post(self, request):
+        file = request.FILES.get('file')
+        if not file:
+            return Response({'detail': 'No file provided'}, status=status.HTTP_400_BAD_REQUEST)
+        try:
+            result = cloudinary.uploader.upload(
+                file,
+                folder="agent_id_images",
+                resource_type="image",
+                timeout=60
+            )
+            return Response({'url': result['secure_url']}, status=status.HTTP_200_OK)
+        except Exception as e:
+            print(f"❌ [UploadIdImage] Error: {e}")
+            return Response({'detail': f'Upload failed: {str(e)}'}, status=status.HTTP_500_INTERNAL_SERVER_ERROR)
+
+
+# ==========================================
+# 🔥 UPLOAD SELFIE
+# ==========================================
+class UploadSelfieView(APIView):
+    permission_classes = [IsAuthenticated]
+    parser_classes = [MultiPartParser, FormParser]
+
+    def post(self, request):
+        file = request.FILES.get('file')
+        if not file:
+            return Response({'detail': 'No file provided'}, status=status.HTTP_400_BAD_REQUEST)
+        try:
+            result = cloudinary.uploader.upload(
+                file,
+                folder="agent_selfies",
+                resource_type="image",
+                timeout=60
+            )
+            return Response({'url': result['secure_url']}, status=status.HTTP_200_OK)
+        except Exception as e:
+            print(f"❌ [UploadSelfie] Error: {e}")
+            return Response({'detail': f'Upload failed: {str(e)}'}, status=status.HTTP_500_INTERNAL_SERVER_ERROR)
+
+
+# ==========================================
+# 🔥 STORE AGENT REQUESTS VIEWSET
+# ==========================================
+class StoreAgentRequestViewSet(viewsets.ModelViewSet):
+    queryset = StoreAgentRequest.objects.all().select_related('store', 'agent__profile', 'category')
+    serializer_class = StoreAgentRequestSerializer
+    permission_classes = [IsAuthenticated]
+    authentication_classes = [JWTAuthentication]
+
+    def get_queryset(self):
+        user = self.request.user
+        if not user.is_authenticated:
+            return StoreAgentRequest.objects.none()
+        try:
+            profile = user.profile
+        except Profile.DoesNotExist:
+            return StoreAgentRequest.objects.none()
+
+        if profile.role in ['admin', 'super_admin'] or user.is_staff:
+            return StoreAgentRequest.objects.all().order_by('-created_at')
+        if profile.role == 'agent' and hasattr(profile, 'agent_profile'):
+            return StoreAgentRequest.objects.filter(agent=profile.agent_profile).order_by('-created_at')
+        if profile.role == 'supplier':
+            return StoreAgentRequest.objects.filter(store__owner=profile).order_by('-created_at')
+        return StoreAgentRequest.objects.none()
+
+    def create(self, request, *args, **kwargs):
+        user = request.user
+        try:
+            profile = user.profile
+        except Profile.DoesNotExist:
+            return Response({'detail': 'Profile haipo.'}, status=status.HTTP_400_BAD_REQUEST)
+
+        data = request.data
+        store_id = data.get('store')
+        if not store_id:
+            return Response({'detail': 'store_id inahitajika.'}, status=status.HTTP_400_BAD_REQUEST)
+
+        # 1. Pata au unda Agent kwa profile hii
+        agent, created = Agent.objects.get_or_create(
+            profile=profile,
+            defaults={
+                'location': data.get('location', ''),
+                'specialization': data.get('specialization', ''),
+                'status': 'pending',
+                'is_verified': False,
+                'phone': data.get('phone', ''),
+                'physical_address': data.get('physical_address', ''),
+                'id_type': data.get('id_type', ''),
+                'id_number': data.get('id_number', ''),
+                'id_image_url': data.get('id_image_url', ''),
+                'selfie_url': data.get('selfie_url', ''),
+                'application_status': 'submitted',
+                'applied_at': timezone.now(),
+            }
+        )
+        if not created:
+            agent.location = data.get('location', agent.location)
+            agent.specialization = data.get('specialization', agent.specialization)
+            agent.phone = data.get('phone', agent.phone)
+            agent.physical_address = data.get('physical_address', agent.physical_address)
+            agent.id_type = data.get('id_type', agent.id_type)
+            agent.id_number = data.get('id_number', agent.id_number)
+            if data.get('id_image_url'):
+                agent.id_image_url = data.get('id_image_url')
+            if data.get('selfie_url'):
+                agent.selfie_url = data.get('selfie_url')
+            if data.get('category_id'):
+                try:
+                    agent.category = Category.objects.get(id=data.get('category_id'))
+                except Category.DoesNotExist:
+                    pass
+            agent.application_status = 'submitted'
+            agent.applied_at = timezone.now()
+            agent.save()
+
+        # 2. Zuia duplicate
+        if StoreAgentRequest.objects.filter(store_id=store_id, agent=agent).exists():
+            return Response({'detail': 'Umeshatuma ombi kwa duka hili.'}, status=status.HTTP_400_BAD_REQUEST)
+
+        # 3. Unda StoreAgentRequest
+        store_request = StoreAgentRequest.objects.create(
+            store_id=store_id,
+            agent=agent,
+            status='pending',
+            message=data.get('message', ''),
+            phone=data.get('phone', ''),
+            physical_address=data.get('physical_address', ''),
+            id_type=data.get('id_type', ''),
+            id_number=data.get('id_number', ''),
+            id_image_url=data.get('id_image_url', ''),
+            selfie_url=data.get('selfie_url', ''),
+            specialization=data.get('specialization', ''),
+            experience_years=data.get('experience_years', 0) or 0,
+            category_id=data.get('category_id') or None,
+            service_type=data.get('service_type', ''),
+        )
+
+        serializer = StoreAgentRequestSerializer(store_request)
+        return Response(serializer.data, status=status.HTTP_201_CREATED)
+
+    @action(detail=True, methods=['post'])
+    def approve(self, request, pk=None):
+        store_request = self.get_object()
+        store_request.status = 'approved'
+        store_request.responded_at = timezone.now()
+        store_request.save()
+        agent = store_request.agent
+        agent.verified_stores = StoreAgentRequest.objects.filter(agent=agent, status='approved').count()
+        agent.save(update_fields=['verified_stores'])
+        return Response({'detail': 'Ombi limekubaliwa.'}, status=status.HTTP_200_OK)
+
+    @action(detail=True, methods=['post'])
+    def reject(self, request, pk=None):
+        store_request = self.get_object()
+        store_request.status = 'rejected'
+        store_request.responded_at = timezone.now()
+        store_request.save()
+        return Response({'detail': 'Ombi limekataliwa.'}, status=status.HTTP_200_OK)

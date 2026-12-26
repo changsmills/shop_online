@@ -11,7 +11,7 @@ import ProductCreationFlow from '../components/ProductCreationFlow';
 import {
   Edit3, Rocket, X, CheckCircle, Plus, Zap, Eye,
   LayoutDashboard, Package, Box, BarChart3, Store, Megaphone, Menu, Bell, 
-  User, TrendingUp, LogOut, MessageSquare, Settings, ClipboardList
+  User, TrendingUp, LogOut, MessageSquare, Settings, ClipboardList, UserCheck, UserX
 } from 'lucide-react';
 import ReactDOM from 'react-dom';
 
@@ -225,6 +225,51 @@ export default function PhysicalDashboard() {
     enabled: !!myStore?.id,
     refetchInterval: 10000, 
   });
+
+  // 🔥 Fetch Winga Requests kwa duka hili
+const fetchAgentRequests = async () => {
+  const token = localStorage.getItem("access_token");
+  if (!token) return [];
+  const res = await api.get('/store-agent-requests/', {
+    headers: { Authorization: `Bearer ${token}` }
+  });
+  return res.data.results || res.data || [];
+};
+
+const { data: agentRequests = [], isLoading: loadingAgentRequests, refetch: refetchAgentRequests } = useQuery({
+  queryKey: ['storeAgentRequests', myStore?.id],
+  queryFn: fetchAgentRequests,
+  enabled: !!myStore?.id,
+  staleTime: 1000 * 60 * 2,
+});
+
+const handleApproveAgent = async (requestId) => {
+  try {
+    const token = localStorage.getItem("access_token");
+    await api.post(`/store-agent-requests/${requestId}/approve/`, {}, {
+      headers: { Authorization: `Bearer ${token}` }
+    });
+    toast.success("Winga amekubaliwa!");
+    refetchAgentRequests();
+    refetchAll();
+  } catch (err) {
+    toast.error("Imeshindwa kukubali: " + (err.response?.data?.detail || err.message));
+  }
+};
+
+const handleRejectAgent = async (requestId) => {
+  if (!window.confirm("Una uhakika unataka kukataa ombi hili?")) return;
+  try {
+    const token = localStorage.getItem("access_token");
+    await api.post(`/store-agent-requests/${requestId}/reject/`, {}, {
+      headers: { Authorization: `Bearer ${token}` }
+    });
+    toast.success("Ombi limekataliwa.");
+    refetchAgentRequests();
+  } catch (err) {
+    toast.error("Imeshindwa kukataa: " + (err.response?.data?.detail || err.message));
+  }
+};
 
   // Refetch kwenye mtandao
   useEffect(() => {
@@ -528,6 +573,7 @@ export default function PhysicalDashboard() {
     { id: 'overview', label: 'My Store', icon: <LayoutDashboard size={20} /> },
     { id: 'products', label: 'My Products', icon: <Package size={20} /> },
     { id: 'status', label: 'Store Status', icon: <Zap size={20} /> }, // 🔥 ONGEZA HII
+    { id: 'agents', label: 'Winga Requests', icon: <UserCheck size={20} /> }, // 🔥 ONGEZA HII
     { id: 'inventory', label: 'Inventory', icon: <Box size={20} /> },
     { id: 'offers', label: 'Offers', icon: <TrendingUp size={20} /> }, 
     { id: 'analytics', label: 'Analytics', icon: <BarChart3 size={20} /> },
@@ -930,6 +976,116 @@ export default function PhysicalDashboard() {
                 </div>
               </div>
             )}
+
+
+            {/* WINGA REQUESTS TAB */}
+{activeTab === 'agents' && (
+  <div className="block animate-[fadeIn_0.2s_ease]">
+    <div className="mb-6">
+      <h2 className="text-xl font-extrabold mb-2 text-gray-900 dark:text-white flex items-center gap-2">
+        <UserCheck className="text-brand-orange" size={24} /> Winga Requests
+      </h2>
+      <p className="text-sm text-gray-500 dark:text-gray-400">
+        Maombi ya mawinga wanaotaka kuwakilisha duka lako. Kabla ya kukubali, angalia taarifa zao (NIDA, eneo, uzoefu).
+      </p>
+    </div>
+
+    {loadingAgentRequests ? (
+      <div className="flex items-center justify-center py-10 text-gray-500">Inapakia maombi...</div>
+    ) : agentRequests.length === 0 ? (
+      <div className="bg-white dark:bg-[#0a0a0a] rounded-2xl border border-gray-200 dark:border-gray-800 p-8 text-center">
+        <UserX size={40} className="text-gray-300 dark:text-gray-700 mx-auto mb-3" />
+        <p className="text-sm text-gray-500">Hakuna maombi ya winga kwa sasa.</p>
+      </div>
+    ) : (
+      <div className="space-y-4">
+        {agentRequests.map((req) => {
+          const agentProfile = req.agent_profile || {};
+          return (
+            <div
+              key={req.id}
+              className="bg-white dark:bg-[#0a0a0a] rounded-2xl border border-gray-200 dark:border-gray-800 p-4 md:p-5"
+            >
+              <div className="flex items-start gap-4">
+                <div className="w-14 h-14 rounded-full bg-gray-100 dark:bg-gray-800 overflow-hidden flex items-center justify-center shrink-0">
+                  {agentProfile.avatar_url ? (
+                    <img src={agentProfile.avatar_url} alt={agentProfile.full_name} className="w-full h-full object-cover" />
+                  ) : (
+                    <User size={24} className="text-gray-400" />
+                  )}
+                </div>
+                <div className="flex-1 min-w-0">
+                  <div className="flex items-center justify-between flex-wrap gap-2">
+                    <div>
+                      <h3 className="text-base font-bold text-gray-900 dark:text-white m-0">
+                        {agentProfile.full_name || 'Winga'}
+                      </h3>
+                      <p className="text-xs text-gray-500">{agentProfile.email}</p>
+                    </div>
+                    <span className={`text-[10px] font-bold px-2 py-0.5 rounded-full ${
+                      req.status === 'approved' ? 'bg-green-100 text-green-700' :
+                      req.status === 'rejected' ? 'bg-red-100 text-red-700' :
+                      'bg-yellow-100 text-yellow-700'
+                    }`}>
+                      {req.status.toUpperCase()}
+                    </span>
+                  </div>
+
+                  <div className="mt-2 grid grid-cols-2 gap-2 text-xs text-gray-600 dark:text-gray-400">
+                    <div><span className="font-semibold">Mkoa:</span> {req.location || '—'}</div>
+                    <div><span className="font-semibold">Simu:</span> {req.phone || '—'}</div>
+                    <div><span className="font-semibold">Uzoefu:</span> {req.experience_years || 0} miaka</div>
+                    <div><span className="font-semibold">Kategoria:</span> {req.category_name || '—'}</div>
+                    <div><span className="font-semibold">ID:</span> {req.id_type?.toUpperCase()} - {req.id_number || '—'}</div>
+                    <div><span className="font-semibold">Ubobezi:</span> {req.specialization || '—'}</div>
+                  </div>
+
+                  {req.message && (
+                    <div className="mt-2 bg-gray-50 dark:bg-gray-900 rounded-lg p-2 text-xs italic text-gray-600 dark:text-gray-300">
+                      "{req.message}"
+                    </div>
+                  )}
+
+                  {/* Picha za ID na Selfie */}
+                  <div className="flex gap-3 mt-3">
+                    {req.id_image_url && (
+                      <a href={req.id_image_url} target="_blank" rel="noopener noreferrer">
+                        <img src={req.id_image_url} alt="ID" className="w-16 h-16 object-cover rounded-lg border" />
+                      </a>
+                    )}
+                    {req.selfie_url && (
+                      <a href={req.selfie_url} target="_blank" rel="noopener noreferrer">
+                        <img src={req.selfie_url} alt="Selfie" className="w-16 h-16 object-cover rounded-full border" />
+                      </a>
+                    )}
+                  </div>
+
+                  {req.status === 'pending' && (
+                    <div className="flex gap-2 mt-4">
+                      <button
+                        onClick={() => handleApproveAgent(req.id)}
+                        className="flex-1 py-2 bg-green-600 hover:bg-green-700 text-white text-xs font-bold rounded-lg flex items-center justify-center gap-1"
+                      >
+                        <UserCheck size={14} /> Kubali
+                      </button>
+                      <button
+                        onClick={() => handleRejectAgent(req.id)}
+                        className="flex-1 py-2 bg-red-600 hover:bg-red-700 text-white text-xs font-bold rounded-lg flex items-center justify-center gap-1"
+                      >
+                        <UserX size={14} /> Kataa
+                      </button>
+                    </div>
+                  )}
+                </div>
+              </div>
+            </div>
+          );
+        })}
+      </div>
+    )}
+  </div>
+)}
+
 
             {/* INVENTORY TAB */}
             {activeTab === 'inventory' && (

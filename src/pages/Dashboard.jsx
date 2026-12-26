@@ -16,6 +16,7 @@ const TopDeals = lazy(() => import("../components/TopDeals"));
 const NewArrivals = lazy(() => import("../components/NewArrivals"));
 const RecentlyViewed = lazy(() => import("../components/RecentlyViewed"));
 const TrendingNow = lazy(() => import("../components/TrendingNow"));
+const VerifiedWinga = lazy(() => import("../components/VerifiedWinga"));
 
 const getToken = () => localStorage.getItem("access_token");
 
@@ -661,6 +662,13 @@ useEffect(() => {
       <RecentlyViewed key={i18n.language} navigate={navigate} />
     </Suspense>
   </div>
+
+{/* ====== SEHEMU MPYA: VERIFIED TOP WINGA ====== */}
+<LazySection height="250px">
+  <Suspense fallback={<SkeletonSection />}>
+    <VerifiedWinga key={i18n.language} navigate={navigate} />
+  </Suspense>
+</LazySection>
 
   {/* ========================================= */}
   {/* LAZY SECTIONS NA SKELETON ZAO */}

@@ -6,6 +6,8 @@ import { useNavigate, useLocation } from 'react-router-dom';
 import { toast, Toaster } from 'react-hot-toast';
 import { useTranslation } from 'react-i18next';
 import { Lock, ShieldCheck, CheckCircle, Eye, EyeOff, Mail, KeyRound } from 'lucide-react';
+import { useQueryClient } from '@tanstack/react-query';
+
 
 const Login = () => {
   const { t } = useTranslation();
@@ -15,6 +17,8 @@ const Login = () => {
   const [isCheckingAuth, setIsCheckingAuth] = useState(true);
   const navigate = useNavigate();
   const location = useLocation();
+  const queryClient = useQueryClient();
+
 
   // 🔥 TENGENEZA FUNCTION MOJA YA KUHANDLE ROUTING ILI KUSIWE NA CODE MARA MBILI
   const handleUserRouting = (userProfile) => {
@@ -96,6 +100,12 @@ const Login = () => {
       const { access, refresh } = tokenRes.data;
       localStorage.setItem('access_token', access);
       localStorage.setItem('refresh_token', refresh);
+
+      // 🔥 Sasisha kumbukumbu ya React Query
+    queryClient.invalidateQueries({ queryKey: ['accountSettings'] });
+
+     // 🔥 Sasisha App.js session
+    window.dispatchEvent(new Event('authChanged'));
 
       const profileRes = await api.get('/profile/', { headers: { Authorization: `Bearer ${access}` } });
       const userProfile = profileRes.data;
@@ -215,14 +225,22 @@ const Login = () => {
         </div>
       </div>
 
-      {/* RIGHT PANEL (Form) */}
+            {/* RIGHT PANEL (Form) */}
       <div className="flex-1 flex flex-col justify-center p-8 md:p-12 lg:p-20 max-w-[600px] mx-auto w-full">
         
         <div className="mb-8">
-            <h2 className="text-2xl md:text-3xl font-bold text-gray-900 dark:text-white mb-2 leading-tight">
-           Sign in to your account
-            </h2>    
-            <p className="flex items-center gap-2 text-sm text-gray-600 dark:text-gray-400">
+          {/* 🔥 Welcome back (kichwa kikuu) */}
+          <h1 className="text-3xl md:text-4xl font-extrabold text-brand-orange mb-2 leading-tight">
+            Welcome back
+          </h1>
+
+          {/* 🔥 Sign in kama span ndogo tu */}
+          <p className="text-sm text-gray-600 dark:text-gray-400 mb-1">
+            <span>Sign in to your account</span>
+          </p>
+
+          {/* Security note */}
+          <p className="flex items-center gap-2 text-sm text-gray-600 dark:text-gray-400">
             <Lock size={14} className="text-green-500" />
             <span className="text-green-600 font-medium">We Secure Your Data</span>
           </p>
