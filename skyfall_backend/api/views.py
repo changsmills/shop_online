@@ -51,7 +51,8 @@ import requests
 # 🔥 MODELS IMPORTS:
 from products.models import (
     Category, ProductVariation, SubCategory, ProductsEngine, LeafCategory, Advertisement, 
-    StoreEngine, ProductMedia, Message, ShippingMethod, Brand, Lead, Order, OrderItem,  SiteVisit, StoreStatus, ProductReview, Agent, AgentReview, StoreAgentRequest,
+    StoreEngine, ProductMedia, Message, ShippingMethod, Brand, Lead, Order, OrderItem, 
+      SiteVisit, StoreStatus, ProductReview, Agent, AgentReview, StoreAgentRequest, Coupon, Favorite,
 )
 
 # 🔥 ONGEZA HII IMPORT MUHIMU KABISA (Inaingiza ViewSet kutoka products.views):
@@ -67,7 +68,9 @@ from .serializers import (
     CategorySerializer, SubCategorySerializer,
     LeafCategorySerializer, AdvertisementSerializer,
     ProductMediaSerializer, MessageSerializer, ProfileSerializer,
-    ShippingMethodSerializer, BrandSerializer, LeadSerializer, OrderSerializer, OrderItemSerializer, StoreStatusSerializer,  ProductReviewSerializer, AgentSerializer, AgentReviewSerializer, StoreAgentRequestSerializer,
+    ShippingMethodSerializer, BrandSerializer, LeadSerializer, OrderSerializer, 
+    OrderItemSerializer, StoreStatusSerializer,  ProductReviewSerializer, 
+    AgentSerializer, AgentReviewSerializer, StoreAgentRequestSerializer, CouponSerializer, FavoriteSerializer,
 )
 
 User = get_user_model()
@@ -883,14 +886,11 @@ class PasswordResetVerifyView(APIView):
                 status=status.HTTP_404_NOT_FOUND
             )
 
-
 class OrderViewSet(viewsets.ModelViewSet):
-    # 🔥 TUMIA select_related NA prefetch_related HAPA
-    # Kumbuka: Tumeondoa 'store' kwa sababu Order haina FK ya store (ina store_id UUID)
     queryset = Order.objects.select_related(
         'customer__user'
     ).prefetch_related(
-        'order_items__product' # Hii ni sahihi kama Order ina related_name 'order_items'
+        'order_items__product'
     ).all()
     
     serializer_class = OrderSerializer
@@ -906,11 +906,9 @@ class OrderViewSet(viewsets.ModelViewSet):
     def get_queryset(self):
         user = self.request.user
         
-        # 1. Admin — anaona KILA KITU
         if user.is_authenticated and (user.is_staff or user.is_superuser):
             return Order.objects.select_related('customer__user').all().order_by('-id')
         
-        # 2. Supplier na Buyer
         if user.is_authenticated:
             try:
                 profile = user.profile
@@ -925,8 +923,49 @@ class OrderViewSet(viewsets.ModelViewSet):
         
         return Order.objects.none()
 
+    # ==========================================
+    # 🔥 PERFORM_CREATE NA COUPON LOGIC
+    # ==========================================
     def perform_create(self, serializer):
-        serializer.save(customer=self.request.user.profile)
+        profile = self.request.user.profile
+        coupon_code = self.request.data.get('coupon_code')
+
+        # 1. Unda order kwanza
+        order = serializer.save(customer=profile)
+
+        # 2. Kama kuna coupon_code, itumie
+        if coupon_code:
+            try:
+                coupon = Coupon.objects.get(
+                    code=str(coupon_code).upper(),
+                    user=profile,
+                    is_used=False
+                )
+
+                # Hesabu punguzo
+                if coupon.discount_type == 'percentage':
+                    discount = float(order.grand_total) * float(coupon.discount_value) / 100
+                else:
+                    discount = float(coupon.discount_value)
+
+                discount = min(discount, float(order.grand_total))
+
+                # Hifadhi discount kwenye order (kama fields zipo)
+                if hasattr(order, 'discount_amount'):
+                    order.discount_amount = round(discount, 2)
+                if hasattr(order, 'coupon_code'):
+                    order.coupon_code = coupon.code
+
+                order.grand_total = round(float(order.grand_total) - discount, 2)
+                order.save()
+
+                # 🔥 Mark coupon kama used
+                coupon.is_used = True
+                coupon.used_at = timezone.now()
+                coupon.save(update_fields=['is_used', 'used_at'])
+
+            except Coupon.DoesNotExist:
+                pass
 
 class OrderItemViewSet(viewsets.ModelViewSet):
     queryset = OrderItem.objects.all()
@@ -1780,13 +1819,13 @@ class UploadSelfieView(APIView):
         except Exception as e:
             print(f"❌ [UploadSelfie] Error: {e}")
             return Response({'detail': f'Upload failed: {str(e)}'}, status=status.HTTP_500_INTERNAL_SERVER_ERROR)
-
-
 # ==========================================
 # 🔥 STORE AGENT REQUESTS VIEWSET
 # ==========================================
 class StoreAgentRequestViewSet(viewsets.ModelViewSet):
-    queryset = StoreAgentRequest.objects.all().select_related('store', 'agent__profile', 'category')
+    queryset = StoreAgentRequest.objects.all().select_related(
+        'store', 'agent__profile', 'category'
+    )
     serializer_class = StoreAgentRequestSerializer
     permission_classes = [IsAuthenticated]
     authentication_classes = [JWTAuthentication]
@@ -1802,10 +1841,17 @@ class StoreAgentRequestViewSet(viewsets.ModelViewSet):
 
         if profile.role in ['admin', 'super_admin'] or user.is_staff:
             return StoreAgentRequest.objects.all().order_by('-created_at')
+
         if profile.role == 'agent' and hasattr(profile, 'agent_profile'):
-            return StoreAgentRequest.objects.filter(agent=profile.agent_profile).order_by('-created_at')
+            return StoreAgentRequest.objects.filter(
+                agent=profile.agent_profile
+            ).order_by('-created_at')
+
         if profile.role == 'supplier':
-            return StoreAgentRequest.objects.filter(store__owner=profile).order_by('-created_at')
+            return StoreAgentRequest.objects.filter(
+                store__owner=profile
+            ).order_by('-created_at')
+
         return StoreAgentRequest.objects.none()
 
     def create(self, request, *args, **kwargs):
@@ -1813,12 +1859,18 @@ class StoreAgentRequestViewSet(viewsets.ModelViewSet):
         try:
             profile = user.profile
         except Profile.DoesNotExist:
-            return Response({'detail': 'Profile haipo.'}, status=status.HTTP_400_BAD_REQUEST)
+            return Response(
+                {'detail': 'Profile haipo.'},
+                status=status.HTTP_400_BAD_REQUEST
+            )
 
         data = request.data
         store_id = data.get('store')
         if not store_id:
-            return Response({'detail': 'store_id inahitajika.'}, status=status.HTTP_400_BAD_REQUEST)
+            return Response(
+                {'detail': 'store_id inahitajika.'},
+                status=status.HTTP_400_BAD_REQUEST
+            )
 
         # 1. Pata au unda Agent kwa profile hii
         agent, created = Agent.objects.get_or_create(
@@ -1838,6 +1890,7 @@ class StoreAgentRequestViewSet(viewsets.ModelViewSet):
                 'applied_at': timezone.now(),
             }
         )
+
         if not created:
             agent.location = data.get('location', agent.location)
             agent.specialization = data.get('specialization', agent.specialization)
@@ -1845,22 +1898,30 @@ class StoreAgentRequestViewSet(viewsets.ModelViewSet):
             agent.physical_address = data.get('physical_address', agent.physical_address)
             agent.id_type = data.get('id_type', agent.id_type)
             agent.id_number = data.get('id_number', agent.id_number)
+
             if data.get('id_image_url'):
                 agent.id_image_url = data.get('id_image_url')
             if data.get('selfie_url'):
                 agent.selfie_url = data.get('selfie_url')
+
             if data.get('category_id'):
                 try:
                     agent.category = Category.objects.get(id=data.get('category_id'))
                 except Category.DoesNotExist:
                     pass
+
             agent.application_status = 'submitted'
             agent.applied_at = timezone.now()
             agent.save()
 
         # 2. Zuia duplicate
-        if StoreAgentRequest.objects.filter(store_id=store_id, agent=agent).exists():
-            return Response({'detail': 'Umeshatuma ombi kwa duka hili.'}, status=status.HTTP_400_BAD_REQUEST)
+        if StoreAgentRequest.objects.filter(
+            store_id=store_id, agent=agent
+        ).exists():
+            return Response(
+                {'detail': 'Umeshatuma ombi kwa duka hili.'},
+                status=status.HTTP_400_BAD_REQUEST
+            )
 
         # 3. Unda StoreAgentRequest
         store_request = StoreAgentRequest.objects.create(
@@ -1883,21 +1944,278 @@ class StoreAgentRequestViewSet(viewsets.ModelViewSet):
         serializer = StoreAgentRequestSerializer(store_request)
         return Response(serializer.data, status=status.HTTP_201_CREATED)
 
+    # ==========================================
+    # ✅ APPROVE WINGA
+    # ==========================================
     @action(detail=True, methods=['post'])
     def approve(self, request, pk=None):
         store_request = self.get_object()
+
+        if store_request.status != 'pending':
+            return Response(
+                {'detail': f"Ombi hili tayari limekataliwa au limekubaliwa ({store_request.status})."},
+                status=status.HTTP_400_BAD_REQUEST
+            )
+
         store_request.status = 'approved'
         store_request.responded_at = timezone.now()
         store_request.save()
-        agent = store_request.agent
-        agent.verified_stores = StoreAgentRequest.objects.filter(agent=agent, status='approved').count()
-        agent.save(update_fields=['verified_stores'])
-        return Response({'detail': 'Ombi limekubaliwa.'}, status=status.HTTP_200_OK)
 
+        agent = store_request.agent
+
+        agent.verified_stores = StoreAgentRequest.objects.filter(
+            agent=agent, status='approved'
+        ).count()
+
+        agent.is_verified = True
+        agent.status = 'active'
+        agent.application_status = 'approved'
+        agent.save(update_fields=[
+            'verified_stores', 'is_verified', 'status', 'application_status'
+        ])
+
+        profile = agent.profile
+        if profile.role != 'agent':
+            profile.role = 'agent'
+            profile.save(update_fields=['role'])
+
+        return Response(
+            {'detail': 'Ombi limekubaliwa. Mtumiaji sasa ni Winga.'},
+            status=status.HTTP_200_OK
+        )
+
+    # ==========================================
+    # ❌ REJECT WINGA
+    # ==========================================
     @action(detail=True, methods=['post'])
     def reject(self, request, pk=None):
         store_request = self.get_object()
+
+        if store_request.status != 'pending':
+            return Response(
+                {'detail': f"Ombi hili tayari limekataliwa au limekubaliwa ({store_request.status})."},
+                status=status.HTTP_400_BAD_REQUEST
+            )
+
         store_request.status = 'rejected'
         store_request.responded_at = timezone.now()
         store_request.save()
-        return Response({'detail': 'Ombi limekataliwa.'}, status=status.HTTP_200_OK)
+
+        agent = store_request.agent
+
+        approved_count = StoreAgentRequest.objects.filter(
+            agent=agent, status='approved'
+        ).count()
+
+        if approved_count == 0:
+            profile = agent.profile
+            if profile.role == 'agent':
+                profile.role = 'buyer'
+                profile.save(update_fields=['role'])
+
+            agent.is_verified = False
+            agent.status = 'pending'
+            agent.application_status = 'rejected'
+            agent.save(update_fields=[
+                'is_verified', 'status', 'application_status'
+            ])
+
+        return Response(
+            {'detail': 'Ombi limekataliwa. Role haibadilishwi.'},
+            status=status.HTTP_200_OK
+        )
+
+    # ==========================================
+    # 🚫 REVOKE WINGA (Kumtoa kwa sababu)
+    # ==========================================
+    @action(detail=True, methods=['post'])
+    def revoke(self, request, pk=None):
+        store_request = self.get_object()
+
+        # 🔒 Sababu inahitajika
+        reason = (request.data.get('reason') or '').strip()
+        if not reason:
+            return Response(
+                {'detail': 'Tafadhali toa sababu ya kumtoa Winga huyu.'},
+                status=status.HTTP_400_BAD_REQUEST
+            )
+
+        # 🔒 Ni lazima awe approved kwanza
+        if store_request.status != 'approved':
+            return Response(
+                {'detail': f"Unaweza kumtoa Winga aliyeidhinishwa tu (sasa: {store_request.status})."},
+                status=status.HTTP_400_BAD_REQUEST
+            )
+
+        # 1. Weka request kuwa revoked + hifadhi sababu
+        store_request.status = 'revoked'
+        store_request.responded_at = timezone.now()
+        if hasattr(store_request, 'revoke_reason'):
+            store_request.revoke_reason = reason
+        # fallback: tumia message kama revoke_reason haipo
+        else:
+            store_request.message = f"[REVOKED] {reason}"
+        store_request.save()
+
+        # 2. Sasisha Agent
+        agent = store_request.agent
+        approved_count = StoreAgentRequest.objects.filter(
+            agent=agent, status='approved'
+        ).count()
+        agent.verified_stores = approved_count
+        agent.save(update_fields=['verified_stores'])
+
+        # 3. Kama hana maduka mengine yaliyokubaliwa, rudisha role
+        if approved_count == 0:
+            profile = agent.profile
+            if profile.role == 'agent':
+                profile.role = 'buyer'
+                profile.save(update_fields=['role'])
+
+            agent.is_verified = False
+            agent.status = 'pending'
+            agent.save(update_fields=['is_verified', 'status'])
+
+        return Response(
+            {'detail': f'Winga ameondolewa kwenye duka lako. Sababu: {reason}'},
+            status=status.HTTP_200_OK
+        )
+    
+
+
+# ==========================================
+# 🎟️ COUPON VIEWSET (My Coupons + Gift + Validate)
+# ==========================================
+class CouponViewSet(viewsets.ModelViewSet):
+    queryset = Coupon.objects.all()
+    serializer_class = CouponSerializer
+    permission_classes = [IsAuthenticated]
+    authentication_classes = [JWTAuthentication]
+
+    def get_queryset(self):
+        user = self.request.user
+        if not user.is_authenticated:
+            return Coupon.objects.none()
+        try:
+            profile = user.profile
+        except Profile.DoesNotExist:
+            return Coupon.objects.none()
+        return Coupon.objects.filter(user=profile).order_by('-created_at')
+
+    @action(detail=False, methods=['get'])
+    def my(self, request):
+        """GET /api/coupons/my/ — kuponi zote za mtumiaji"""
+        queryset = self.get_queryset()
+        serializer = self.get_serializer(queryset, many=True)
+        return Response(serializer.data)
+
+    @action(detail=False, methods=['post'], url_path='claim-gift')
+    def claim_gift(self, request):
+        """POST /api/coupons/claim-gift/ — kumpa mtumiaji gift coupon (mara moja kwa siku)"""
+        try:
+            profile = request.user.profile
+        except Profile.DoesNotExist:
+            return Response(
+                {'detail': 'Profile haipo.'},
+                status=status.HTTP_400_BAD_REQUEST
+            )
+
+        today = timezone.now().date()
+        already = Coupon.objects.filter(
+            user=profile,
+            is_gift=True,
+            created_at__date=today
+        ).exists()
+        if already:
+            return Response(
+                {'detail': 'Tayari umepata gift coupon leo. Rudi kesho!'},
+                status=status.HTTP_400_BAD_REQUEST
+            )
+
+        import random as rnd
+        import string
+        code = 'GIFT' + ''.join(rnd.choices(string.ascii_uppercase + string.digits, k=6))
+
+        coupon = Coupon.objects.create(
+            user=profile,
+            code=code,
+            title='Gift Coupon',
+            description='Punguzo la karibu kwa wanunuzi!',
+            discount_type='percentage',
+            discount_value=10,
+            min_order_amount=0,
+            is_gift=True,
+            expires_at=timezone.now() + timedelta(days=7),
+        )
+        serializer = self.get_serializer(coupon)
+        return Response(serializer.data, status=status.HTTP_201_CREATED)
+
+    # ==========================================
+    # 🔥 VALIDATE COUPON (Checkout)
+    # ==========================================
+    @action(detail=False, methods=['post'])
+    def validate(self, request):
+        """POST /api/coupons/validate/ — kuhesabu punguzo"""
+        code = (request.data.get('code') or '').strip().upper()
+        order_amount = float(request.data.get('order_amount') or 0)
+
+        if not code:
+            return Response({'detail': 'Weka code ya coupon.'}, status=400)
+
+        try:
+            profile = request.user.profile
+        except Profile.DoesNotExist:
+            return Response({'detail': 'Profile haipo.'}, status=400)
+
+        try:
+            coupon = Coupon.objects.get(code=code, user=profile)
+        except Coupon.DoesNotExist:
+            return Response({'detail': 'Coupon haipo au si yako.'}, status=404)
+
+        if coupon.is_used:
+            return Response({'detail': 'Coupon hii tayari imetumika.'}, status=400)
+
+        if coupon.expires_at and coupon.expires_at < timezone.now():
+            return Response({'detail': 'Coupon hii imeisha muda.'}, status=400)
+
+        if order_amount < float(coupon.min_order_amount or 0):
+            return Response(
+                {'detail': f"Unahitaji kununua angalau TZS {coupon.min_order_amount}."},
+                status=400
+            )
+
+        # 🔥 Hesabu punguzo
+        if coupon.discount_type == 'percentage':
+            discount = order_amount * float(coupon.discount_value) / 100
+        else:
+            discount = float(coupon.discount_value)
+
+        discount = min(discount, order_amount)
+
+        return Response({
+            'id': str(coupon.id),
+            'code': coupon.code,
+            'discount_type': coupon.discount_type,
+            'discount_value': float(coupon.discount_value),
+            'discount_amount': round(discount, 2),
+            'final_total': round(order_amount - discount, 2),
+        })
+
+# ==========================================
+# ❤️ FAVORITE VIEWSET (My Favorites)
+# ==========================================
+class FavoriteViewSet(viewsets.ModelViewSet):
+    queryset = Favorite.objects.all()
+    serializer_class = FavoriteSerializer
+    permission_classes = [IsAuthenticated]
+    authentication_classes = [JWTAuthentication]
+
+    def get_queryset(self):
+        try:
+            profile = self.request.user.profile
+        except Profile.DoesNotExist:
+            return Favorite.objects.none()
+        return Favorite.objects.filter(user=profile).order_by('-created_at')
+
+    def perform_create(self, serializer):
+        serializer.save(user=self.request.user.profile)

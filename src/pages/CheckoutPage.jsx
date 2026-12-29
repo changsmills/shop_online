@@ -3,12 +3,11 @@ import React, { useState, useEffect } from 'react';
 import { useNavigate, Link, useLocation } from 'react-router-dom';
 import { 
   LayoutDashboard, MessageSquare, ClipboardList, BarChart3, Settings,
-  Bell, Search, MapPin, ChevronLeft, Lock
+  Bell, Search, MapPin, ChevronLeft, Lock, Ticket, X
 } from 'lucide-react';
 import UserTools from '../components/UserTools';
 import api from '../axiosConfig';
 import { toast, Toaster } from 'react-hot-toast'; 
-//import '../CheckoutPage.css';
 import { useCart } from '../context/CartContext';
 
 const CheckoutPage = () => {
@@ -23,6 +22,12 @@ const CheckoutPage = () => {
   const [shippingMethods, setShippingMethods] = useState([]);
   const [selectedShipping, setSelectedShipping] = useState(null);
 
+  // 🔥 COUPON STATES
+  const [couponCode, setCouponCode] = useState('');
+  const [appliedCoupon, setAppliedCoupon] = useState(null);
+  const [couponLoading, setCouponLoading] = useState(false);
+  const [couponError, setCouponError] = useState('');
+
   const [customerInfo, setCustomerInfo] = useState({
     fullName: '',
     phone: '',
@@ -32,14 +37,13 @@ const CheckoutPage = () => {
 
   const orderItems = cartItems.length > 0 ? cartItems : (location.state?.orderItems || []);
 
-   useEffect(() => {
+  useEffect(() => {
     const fetchProfile = async () => {
       try {
         const res = await api.get('/profile/');
         setCurrentUserId(res.data.id);
       } catch (error) {
         console.error("Error fetching profile for checkout:", error);
-        // Kama hajaingia (401) au profile haipo (404), mpeleke kwenye Login moja kwa moja
         if (error.response?.status === 401 || error.response?.status === 404) {
           navigate('/dashboard/login', { state: { from: location.pathname } });
         }
@@ -80,10 +84,43 @@ const CheckoutPage = () => {
   }, 0);
 
   const currentShippingPrice = selectedShipping ? Number(getPrice(selectedShipping)) : 0;
-  const totalAmount = subtotal + currentShippingPrice;
+
+  // 🔥 COUPON DISCOUNT CALCULATION
+  const discountAmount = appliedCoupon ? Number(appliedCoupon.discount_amount || 0) : 0;
+  const totalAmount = Math.max(subtotal + currentShippingPrice - discountAmount, 0);
+
+  // 🔥 APPLY COUPON
+  const handleApplyCoupon = async () => {
+    if (!couponCode.trim()) {
+      toast.error('Weka code ya coupon.');
+      return;
+    }
+    setCouponLoading(true);
+    setCouponError('');
+    try {
+      const res = await api.post('/coupons/validate/', {
+        code: couponCode.trim().toUpperCase(),
+        order_amount: subtotal + currentShippingPrice,
+      });
+      setAppliedCoupon(res.data);
+      toast.success(`Coupon imetumika! Punguzo: TZS ${Number(res.data.discount_amount).toLocaleString()}`);
+    } catch (err) {
+      const msg = err.response?.data?.detail || 'Coupon si sahihi.';
+      setCouponError(msg);
+      setAppliedCoupon(null);
+      toast.error(msg);
+    } finally {
+      setCouponLoading(false);
+    }
+  };
+
+  const handleRemoveCoupon = () => {
+    setAppliedCoupon(null);
+    setCouponCode('');
+    setCouponError('');
+  };
 
   const handlePlaceOrder = async () => {
-    // 🔥 1. Kagua kama ameingia kwanza
     if (!currentUserId) {
       navigate('/dashboard/login', { state: { from: location.pathname } });
       return;
@@ -117,6 +154,9 @@ const CheckoutPage = () => {
         status: 'received',
         payment_method: 'mobile_money',
         total_items: orderItems.length,
+        // 🔥 COUPON FIELDS
+        coupon_code: appliedCoupon?.code || null,
+        discount_amount: discountAmount,
       };
 
       const orderRes = await api.post('/orders/', orderPayload);
@@ -141,11 +181,10 @@ const CheckoutPage = () => {
 
       try {
         await api.post('/leads/', {
-          store: orderItems[0]?.store_id,     // Inaunganisha lead na duka lako
+          store: orderItems[0]?.store_id,
           customer_name: customerInfo.fullName,
-          email: "whatsapp_order@skyfall.com", // Lazima tuweke email kwa sababu model inahitaji
+          email: "whatsapp_order@skyfall.com",
           message: `Oda mpya ya WhatsApp: ${orderNumber}. Jumla: TZS ${totalAmount.toLocaleString()}. Simu: ${customerInfo.phone}`,
-         // status: 'new'
         });
         console.log("✅ Lead imehesabiwa kwenye dashboard!");
       } catch (leadError) {
@@ -167,24 +206,13 @@ const CheckoutPage = () => {
       whatsappMessage += `*ORDER DETAILS*%0A`;
       whatsappMessage += `────────────────%0A`;
 
-      // 🔥 HAPA NDIPO TUMEWEKA PICHA NA LINK 🔥
       orderItems.forEach((item, idx) => {
-        // 1. Tafuta link ya bidhaa (Badilisha domain kama inatofautiana)
         const productLink = `https://skyfall.co.tz/product/${item.productId || item.id}`; 
-        
-        // 2. Tafuta picha ya bidhaa
         const productImage = item.cover_image_url || item.image || item.product_image;
 
         whatsappMessage += `\n*${idx + 1}. ${item.product_name || item.name}*%0A`;
-        
-        // Weka Picha kama ipo
-        if (productImage) {
-          whatsappMessage += `🖼️ Picha: ${productImage}%0A`;
-        }
-        
-        // Weka Link ya Bidhaa
+        if (productImage) whatsappMessage += `🖼️ Picha: ${productImage}%0A`;
         whatsappMessage += `🔗 Link: ${productLink}%0A`;
-        
         whatsappMessage += `   🟢 Rangi: ${item.selected_color || 'Standard'}%0A`;
         whatsappMessage += `   📏 Ukubwa: ${item.selected_size || 'Free Size'}%0A`;
         whatsappMessage += `   🔢 Kiasi: ${item.quantity}%0A`;
@@ -194,6 +222,9 @@ const CheckoutPage = () => {
       whatsappMessage += `\n────────────────%0A`;
       whatsappMessage += `💰 *Subtotal:* TZS ${subtotal.toLocaleString()}%0A`;
       whatsappMessage += `🚚 *Shipping:* TZS ${currentShippingPrice.toLocaleString()}%0A`;
+      if (appliedCoupon) {
+        whatsappMessage += `🎟️ *Discount (${appliedCoupon.code}):* - TZS ${discountAmount.toLocaleString()}%0A`;
+      }
       whatsappMessage += `💵 *TOTAL:* TZS ${totalAmount.toLocaleString()}%0A%0A`;
       whatsappMessage += `Asante kwa order yako! Tutawasiliana nawe kwa maelekezo zaidi.`;
 
@@ -226,24 +257,16 @@ const CheckoutPage = () => {
     { icon: <Settings size={20} />, path: '/dashboard/settings', label: 'Settings' },
   ];
 
- return (
+  return (
     <div className="flex flex-col h-screen bg-white dark:bg-[#1e293b] text-gray-800 dark:text-slate-200 font-sans">
       <Toaster position="top-center" />
 
-            {/* ===== HEADER ===== */}
+      {/* HEADER */}
       <header className="flex justify-between items-center px-2 sm:px-4 md:px-6 py-2.5 border-b border-gray-200 dark:border-slate-700 bg-white dark:bg-[#1e293b] z-20 shrink-0 gap-2">
-        
-        {/* KUSHOTO: Back Arrow + Logo */}
         <div className="flex items-center gap-2 sm:gap-4">
-
-          <Link
-            to="/dashboard"
-            className="text-sm sm:text-base md:text-xl font-extrabold text-[#ff6a00] no-underline whitespace-nowrap"
-          >
+          <Link to="/dashboard" className="text-sm sm:text-base md:text-xl font-extrabold text-[#ff6a00] no-underline whitespace-nowrap">
             Skyfall.co.tz
           </Link>
-
-          {/* Search Bar (Desktop Only) */}
           <div className="hidden md:flex items-center bg-gray-100 dark:bg-slate-700 px-3 py-1.5 rounded-lg ml-2">
             <Search size={16} className="text-gray-400 dark:text-slate-400" />
             <input
@@ -253,12 +276,8 @@ const CheckoutPage = () => {
             />
           </div>
         </div>
-
-        {/* KULIA: Icons */}
         <div className="flex items-center gap-1.5 sm:gap-3">
           <Bell size={18} className="hidden sm:block cursor-pointer text-gray-500 dark:text-slate-400 hover:text-[#ff6a00] transition-colors" />
-          
-          {/* Kama UserTools ni kubwa, unaweza kuifunga kwa div yenye scale */}
           <div className="scale-90 sm:scale-100 origin-right">
             <UserTools />
           </div>
@@ -266,8 +285,7 @@ const CheckoutPage = () => {
       </header>
 
       <div className="flex flex-1 overflow-hidden">
-
-        {/* ===== SIDEBAR (Desktop only) ===== */}
+        {/* SIDEBAR */}
         <aside
           className={`hidden md:flex flex-col px-3 py-5 gap-2 bg-white dark:bg-[#1e293b] border-r border-gray-200 dark:border-slate-700 overflow-hidden z-[100] transition-[width] duration-300 ease-[cubic-bezier(0.4,0,0.2,1)] ${
             isSidebarHovered ? 'w-60' : 'w-[75px]'
@@ -287,14 +305,8 @@ const CheckoutPage = () => {
                     : 'text-gray-500 dark:text-slate-400 hover:bg-gray-50 dark:hover:bg-slate-700/50'
                 }`}
               >
-                <div className="min-w-[24px] flex justify-center">
-                  {item.icon}
-                </div>
-                <span
-                  className={`whitespace-nowrap transition-opacity duration-200 ${
-                    isSidebarHovered ? 'opacity-100 visible' : 'opacity-0 invisible md:invisible'
-                  }`}
-                >
+                <div className="min-w-[24px] flex justify-center">{item.icon}</div>
+                <span className={`whitespace-nowrap transition-opacity duration-200 ${isSidebarHovered ? 'opacity-100 visible' : 'opacity-0 invisible md:invisible'}`}>
                   {item.label}
                 </span>
               </Link>
@@ -302,14 +314,10 @@ const CheckoutPage = () => {
           })}
         </aside>
 
-        {/* ===== MAIN CONTENT ===== */}
+        {/* MAIN CONTENT */}
         <main className="flex-1 p-4 md:p-8 bg-white dark:bg-[#1e293b] overflow-y-auto">
           <div className="max-w-[1100px] mx-auto">
-
-            <div
-              className="flex items-center gap-2 mb-5 cursor-pointer text-gray-500 dark:text-slate-400 hover:text-[#ff6a00] transition-colors"
-              onClick={() => navigate(-1)}
-            >
+            <div className="flex items-center gap-2 mb-5 cursor-pointer text-gray-500 dark:text-slate-400 hover:text-[#ff6a00] transition-colors" onClick={() => navigate(-1)}>
               <ChevronLeft size={20} />
               <span className="font-semibold text-sm">Back to shop</span>
             </div>
@@ -319,8 +327,7 @@ const CheckoutPage = () => {
             </h1>
 
             <div className="flex flex-col md:flex-row gap-5 md:gap-6 items-start">
-
-              {/* ===== SHIPPING ADDRESS SECTION ===== */}
+              {/* SHIPPING ADDRESS */}
               <div className="flex-1 w-full md:flex-[1.5] bg-white dark:bg-[#1e293b] p-4 md:p-6 rounded-2xl border border-gray-200 dark:border-slate-700">
                 <div className="flex items-center gap-2.5 mb-5">
                   <MapPin size={22} className="text-[#ff6a00]" />
@@ -330,11 +337,8 @@ const CheckoutPage = () => {
                 </div>
 
                 <form onSubmit={(e) => e.preventDefault()} className="flex flex-col">
-
-                  <div className="mt-0">
-                    <label className="text-[13px] font-semibold text-gray-600 dark:text-slate-300 block mb-1.5">
-                      Full name *
-                    </label>
+                  <div>
+                    <label className="text-[13px] font-semibold text-gray-600 dark:text-slate-300 block mb-1.5">Full name *</label>
                     <input
                       type="text"
                       placeholder="Joshua Julius"
@@ -343,11 +347,8 @@ const CheckoutPage = () => {
                       className="w-full px-3 py-3 border border-gray-300 dark:border-slate-600 rounded-lg text-sm text-gray-800 dark:text-slate-200 bg-white dark:bg-[#1e293b] placeholder:text-gray-400 dark:placeholder:text-slate-500 focus:outline-none focus:ring-2 focus:ring-orange-500"
                     />
                   </div>
-
                   <div className="mt-4">
-                    <label className="text-[13px] font-semibold text-gray-600 dark:text-slate-300 block mb-1.5">
-                      Phone number *
-                    </label>
+                    <label className="text-[13px] font-semibold text-gray-600 dark:text-slate-300 block mb-1.5">Phone number *</label>
                     <input
                       type="text"
                       placeholder="07XXXXXXXX"
@@ -356,11 +357,8 @@ const CheckoutPage = () => {
                       className="w-full px-3 py-3 border border-gray-300 dark:border-slate-600 rounded-lg text-sm text-gray-800 dark:text-slate-200 bg-white dark:bg-[#1e293b] placeholder:text-gray-400 dark:placeholder:text-slate-500 focus:outline-none focus:ring-2 focus:ring-orange-500"
                     />
                   </div>
-
                   <div className="mt-4">
-                    <label className="text-[13px] font-semibold text-gray-600 dark:text-slate-300 block mb-1.5">
-                      Street address *
-                    </label>
+                    <label className="text-[13px] font-semibold text-gray-600 dark:text-slate-300 block mb-1.5">Street address *</label>
                     <input
                       type="text"
                       placeholder="Makongo Juu, House No. 12"
@@ -369,11 +367,8 @@ const CheckoutPage = () => {
                       className="w-full px-3 py-3 border border-gray-300 dark:border-slate-600 rounded-lg text-sm text-gray-800 dark:text-slate-200 bg-white dark:bg-[#1e293b] placeholder:text-gray-400 dark:placeholder:text-slate-500 focus:outline-none focus:ring-2 focus:ring-orange-500"
                     />
                   </div>
-
                   <div className="mt-4">
-                    <label className="text-[13px] font-semibold text-gray-600 dark:text-slate-300 block mb-1.5">
-                      City / Region *
-                    </label>
+                    <label className="text-[13px] font-semibold text-gray-600 dark:text-slate-300 block mb-1.5">City / Region *</label>
                     <select
                       value={customerInfo.city}
                       onChange={(e) => setCustomerInfo({ ...customerInfo, city: e.target.value })}
@@ -430,7 +425,7 @@ const CheckoutPage = () => {
                 </form>
               </div>
 
-              {/* ===== ORDER SUMMARY SECTION ===== */}
+              {/* ORDER SUMMARY */}
               <div className="flex-1 w-full bg-white dark:bg-[#1e293b] p-4 md:p-6 rounded-2xl border border-gray-200 dark:border-slate-700 md:sticky md:top-5">
                 <h3 className="font-extrabold mb-5 text-base md:text-lg text-gray-800 dark:text-slate-200">
                   Order Summary
@@ -439,10 +434,7 @@ const CheckoutPage = () => {
                 {orderItems.length > 0 && (
                   <div className="mb-4 max-h-[200px] overflow-y-auto">
                     {orderItems.slice(0, 3).map((item, idx) => (
-                      <div
-                        key={idx}
-                        className="flex gap-2.5 py-2 border-b border-gray-100 dark:border-slate-700"
-                      >
+                      <div key={idx} className="flex gap-2.5 py-2 border-b border-gray-100 dark:border-slate-700">
                         <img
                           src={item.cover_image_url || item.image || item.product_image || '/placeholder-image.jpg'}
                           alt={item.name}
@@ -452,9 +444,7 @@ const CheckoutPage = () => {
                           <p className="text-xs font-semibold m-0 text-gray-800 dark:text-slate-200 truncate">
                             {item.name?.slice(0, 30)}
                           </p>
-                          <p className="text-[11px] text-gray-500 dark:text-slate-400 m-0">
-                            Qty: {item.quantity}
-                          </p>
+                          <p className="text-[11px] text-gray-500 dark:text-slate-400 m-0">Qty: {item.quantity}</p>
                         </div>
                         <span className="text-xs font-bold text-[#ff6a00] flex-shrink-0">
                           TZS {(Number(item.price) * item.quantity).toLocaleString()}
@@ -487,12 +477,65 @@ const CheckoutPage = () => {
                   </span>
                 </div>
 
+                {/* 🔥 COUPON SECTION */}
+                <div className="mb-4 p-3 rounded-xl border border-dashed border-orange-300 dark:border-orange-800 bg-orange-50/50 dark:bg-orange-950/20">
+                  {appliedCoupon ? (
+                    <div className="flex items-center justify-between gap-2">
+                      <div className="flex items-center gap-2">
+                        <Ticket size={14} className="text-green-600" />
+                        <span className="text-xs font-bold text-green-700 dark:text-green-400">
+                          {appliedCoupon.code}
+                        </span>
+                        <span className="text-[11px] text-gray-600 dark:text-gray-400">
+                          (- TZS {discountAmount.toLocaleString()})
+                        </span>
+                      </div>
+                      <button
+                        onClick={handleRemoveCoupon}
+                        className="p-1 rounded-full hover:bg-red-50 text-red-500"
+                      >
+                        <X size={14} />
+                      </button>
+                    </div>
+                  ) : (
+                    <div className="flex gap-2">
+                      <input
+                        type="text"
+                        value={couponCode}
+                        onChange={(e) => setCouponCode(e.target.value.toUpperCase())}
+                        placeholder="Weka coupon code..."
+                        className="flex-1 px-2.5 py-2 rounded-lg border border-gray-300 dark:border-slate-600 text-xs bg-white dark:bg-[#1e293b] text-gray-800 dark:text-slate-200 focus:outline-none focus:ring-2 focus:ring-orange-500"
+                      />
+                      <button
+                        onClick={handleApplyCoupon}
+                        disabled={couponLoading}
+                        className="px-3 py-2 rounded-lg bg-[#ff6a00] text-white text-xs font-bold hover:bg-[#e55a00] disabled:opacity-50"
+                      >
+                        {couponLoading ? '...' : 'Apply'}
+                      </button>
+                    </div>
+                  )}
+                  {couponError && (
+                    <p className="text-[10px] text-red-500 mt-1.5 m-0">{couponError}</p>
+                  )}
+                </div>
+
+                {/* Discount line */}
+                {appliedCoupon && (
+                  <div className="flex justify-between mb-2">
+                    <span className="text-sm text-green-600 dark:text-green-400 font-semibold">
+                      Discount ({appliedCoupon.code})
+                    </span>
+                    <span className="font-bold text-sm text-green-600 dark:text-green-400">
+                      - TZS {discountAmount.toLocaleString()}
+                    </span>
+                  </div>
+                )}
+
                 <hr className="my-4 border-none border-t border-gray-200 dark:border-slate-700" />
 
                 <div className="flex justify-between items-center mb-5">
-                  <strong className="text-base md:text-lg text-gray-800 dark:text-slate-200">
-                    Total
-                  </strong>
+                  <strong className="text-base md:text-lg text-gray-800 dark:text-slate-200">Total</strong>
                   <strong className="text-xl md:text-2xl text-[#ff6a00] font-black">
                     TZS {totalAmount.toLocaleString()}
                   </strong>
@@ -506,7 +549,7 @@ const CheckoutPage = () => {
                   {loading ? 'Processing...' : 'Place Order'}
                 </button>
 
-                {/* Payment Info Box */}
+                {/* Payment Info */}
                 <div className="mt-4 mb-4 flex gap-3 items-start bg-green-50 dark:bg-green-950/30 border border-green-200 dark:border-green-900/60 rounded-xl p-3">
                   <div className="text-2xl leading-none flex-shrink-0">💵</div>
                   <div className="flex-1">
@@ -515,15 +558,10 @@ const CheckoutPage = () => {
                     </strong>
                     <p className="m-0 text-[13px] text-gray-700 dark:text-slate-300 leading-relaxed">
                       Kwa sasa, malipo yanafanyika <strong>baada ya kupokea bidhaa (Pay on Delivery)</strong>.
-                      Hii inahakikisha unalipa pale tu bidhaa inapofika mikononi mwako.
-                    </p>
-                    <p className="text-xs text-gray-400 dark:text-slate-500 mt-2">
-                      💳 Mfumo wa malipo mtandaoni (Online Payment) utakuja kwenye toleo lijalo.
                     </p>
                   </div>
                 </div>
 
-                {/* Secure badge */}
                 <div className="flex items-center justify-center gap-1.5 mt-4">
                   <Lock size={14} className="text-emerald-500" />
                   <span className="text-[11px] text-gray-500 dark:text-slate-400">

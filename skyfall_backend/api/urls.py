@@ -32,6 +32,8 @@ from api.views import (
     UploadIdImageView,
     UploadSelfieView,
     StoreAgentRequestViewSet,
+    CouponViewSet,
+    FavoriteViewSet,  
 )
 
 router = DefaultRouter()
@@ -54,6 +56,9 @@ router.register(r'store-statuses', StoreStatusViewSet)
 router.register(r'product-reviews', ProductReviewViewSet)  # 🔥 ONGEZA HII
 router.register(r'agents', AgentViewSet, basename='agents')
 router.register(r'store-agent-requests', StoreAgentRequestViewSet, basename='store-agent-requests')
+router.register(r'coupons', CouponViewSet, basename='coupons')
+router.register(r'favorites', FavoriteViewSet, basename='favorites')
+
 
 
 

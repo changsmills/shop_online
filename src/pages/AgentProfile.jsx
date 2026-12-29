@@ -5,7 +5,8 @@ import { useTranslation } from 'react-i18next';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import {
   ArrowLeft, MapPin, Star, ShieldCheck, Share2, MessageCircle,
-  Users, Store, ThumbsUp, Award, CheckCircle, Clock, TrendingUp, Send
+  Users, Store, ThumbsUp, Award, CheckCircle, Clock, TrendingUp, Send,
+  ShoppingBag, ExternalLink
 } from 'lucide-react';
 import api from '../axiosConfig';
 import toast, { Toaster } from 'react-hot-toast';
@@ -45,6 +46,29 @@ export default function AgentProfile() {
     staleTime: 1000 * 60 * 5,
   });
 
+  // 🔥 Pata bidhaa za maduka ya Winga huyu
+  const { data: storeProducts = [], isLoading: loadingProducts } = useQuery({
+    queryKey: ['agentStoreProducts', id],
+    queryFn: async () => {
+      const stores = agent?.approved_stores || [];
+      if (stores.length === 0) return [];
+
+      const promises = stores.map((store) =>
+        api
+          .get('/products/', { params: { store_id: store.id } })
+          .then((res) => {
+            const list = res.data.results || res.data || [];
+            return list.map((p) => ({ ...p, _store: store }));
+          })
+          .catch(() => [])
+      );
+      const results = await Promise.all(promises);
+      return results.flat();
+    },
+    enabled: !!agent && (agent.approved_stores?.length > 0),
+    staleTime: 1000 * 60 * 5,
+  });
+
   const mutation = useMutation({
     mutationFn: submitReview,
     onSuccess: () => {
@@ -52,7 +76,6 @@ export default function AgentProfile() {
       setRating(0);
       setComment('');
       setShowReviewForm(false);
-      // 🔥 Invalidate ili data mpya ije
       queryClient.invalidateQueries({ queryKey: ['agent', id] });
     },
     onError: (err) => {
@@ -66,9 +89,7 @@ export default function AgentProfile() {
 
   const handleSubmitReview = (e) => {
     e.preventDefault();
-    // 🔥 Zuia kutuma mara mbili
     if (mutation.isPending) return;
-
     if (rating === 0) {
       toast.error('Tafadhali chagua nyota kwanza.', { duration: 3000 });
       return;
@@ -103,7 +124,7 @@ export default function AgentProfile() {
               </div>
             </div>
             <div className="grid grid-cols-4 gap-2 mt-4">
-              {[1,2,3,4].map(i => <div key={i} className="h-14 bg-gray-200 dark:bg-gray-800 rounded-xl"></div>)}
+              {[1, 2, 3, 4].map(i => <div key={i} className="h-14 bg-gray-200 dark:bg-gray-800 rounded-xl"></div>)}
             </div>
           </div>
         </div>
@@ -160,9 +181,17 @@ export default function AgentProfile() {
     });
   };
 
+  // 🔥 Fungua Store Page au Dashboard ya Store
+  const handleOpenStore = (store) => {
+    const storeId = store.id || store;
+    if (!storeId) return;
+    // Kama ni mmiliki wa duka (kama unaweza ku-check), nenda dashboard; vinginevyo store page
+    // Kwa sasa, tunampeleka kwenye Store Page ya umma
+    navigate(`/store/${storeId}`);
+  };
+
   return (
     <div className="min-h-screen bg-[#f8f8f8] dark:bg-black pb-20 font-sans">
-      {/* 🔥 Toaster (kama App.jsx haina, hii itaonyesha notification) */}
       <Toaster position="top-center" reverseOrder={false} />
 
       {/* HEADER */}
@@ -180,7 +209,7 @@ export default function AgentProfile() {
 
       {/* PROFILE CARD */}
       <div className="max-w-2xl mx-auto px-4 pt-4 space-y-4">
-        
+
         {/* KADI KUU */}
         <div className="bg-white dark:bg-[#111] rounded-2xl p-5 border border-gray-200 dark:border-gray-800 shadow-sm">
           <div className="flex items-start gap-4">
@@ -289,6 +318,79 @@ export default function AgentProfile() {
           </div>
         </div>
 
+        {/* 🔥 BIDHAA ZA MADUKA YAKE */}
+        {agent.approved_stores && agent.approved_stores.length > 0 && (
+          <div className="bg-white dark:bg-[#111] rounded-2xl p-4 border border-gray-200 dark:border-gray-800 shadow-sm">
+            <h3 className="text-sm font-extrabold text-gray-900 dark:text-white mb-3 flex items-center gap-2">
+              <ShoppingBag size={16} className="text-[#f97316]" />
+              {i18n.language === 'sw' ? 'Bidhaa za Maduka Yake' : 'Products from Their Stores'}
+              <span className="text-[10px] bg-orange-100 dark:bg-orange-900/40 text-orange-700 dark:text-orange-300 px-2 py-0.5 rounded-full font-bold">
+                {storeProducts.length}
+              </span>
+            </h3>
+
+            {/* Orodha ya maduka (clickable -> Store Page) */}
+            <div className="flex flex-wrap gap-1.5 mb-3">
+              {agent.approved_stores.map((store) => (
+                <button
+                  key={store.id}
+                  onClick={() => handleOpenStore(store)}
+                  className="text-[10px] bg-blue-50 dark:bg-blue-900/30 text-blue-700 dark:text-blue-300 px-2 py-0.5 rounded-full font-semibold flex items-center gap-1 hover:bg-blue-100 dark:hover:bg-blue-900/50 transition-colors"
+                >
+                  <Store size={10} /> {store.store_name}
+                  {store.is_verified && <ShieldCheck size={10} className="text-blue-600" />}
+                </button>
+              ))}
+            </div>
+
+            {loadingProducts ? (
+              <div className="text-center py-6 text-xs text-gray-500">Inapakia bidhaa...</div>
+            ) : storeProducts.length === 0 ? (
+              <p className="text-xs text-gray-500 text-center py-4">
+                {i18n.language === 'sw'
+                  ? 'Hakuna bidhaa zilizowekwa bado.'
+                  : 'No products available yet.'}
+              </p>
+            ) : (
+              <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
+                {storeProducts.slice(0, 12).map((p) => (
+                  <div
+                    key={p.id}
+                    onClick={() => navigate(`/product/${p.id}`)}
+                    className="bg-gray-50 dark:bg-[#1a1a1a] rounded-xl overflow-hidden border border-gray-200 dark:border-gray-700 cursor-pointer hover:shadow-md transition-all group"
+                  >
+                    <div className="w-full h-24 bg-gray-100 dark:bg-gray-900 overflow-hidden">
+                      <img
+                        src={
+                          p.cover_image_url ||
+                          (p.cover_image ? `${p.cover_image}` : 'https://via.placeholder.com/150')
+                        }
+                        alt={p.name}
+                        className="w-full h-full object-cover group-hover:scale-105 transition-transform"
+                        onError={(e) => {
+                          e.target.onerror = null;
+                          e.target.src = 'https://via.placeholder.com/150';
+                        }}
+                      />
+                    </div>
+                    <div className="p-2">
+                      <p className="text-[11px] font-semibold text-gray-900 dark:text-white truncate m-0">
+                        {p.name}
+                      </p>
+                      <p className="text-xs font-bold text-[#f97316] m-0 mt-0.5">
+                        TZS {Number(p.price).toLocaleString()}
+                      </p>
+                      <p className="text-[9px] text-gray-500 m-0 mt-0.5 flex items-center gap-1">
+                        <Store size={9} /> {p._store.store_name}
+                      </p>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+        )}
+
         {/* 🔥 SEHEMU YA TOA MAONI & RATING */}
         <div className="bg-white dark:bg-[#111] rounded-2xl p-4 border border-gray-200 dark:border-gray-800 shadow-sm">
           <div className="flex items-center justify-between mb-3">
@@ -360,7 +462,7 @@ export default function AgentProfile() {
 
               <button
                 type="submit"
-                disabled={mutation.isPending}  // 🔥 Sahihi kwa TanStack Query v5
+                disabled={mutation.isPending}
                 className="w-full bg-[#f97316] hover:bg-orange-600 text-white text-xs font-bold py-2.5 px-3 rounded-xl flex items-center justify-center gap-1.5 transition-all active:scale-95 disabled:opacity-50"
               >
                 <Send size={14} /> {mutation.isPending ? 'Inatuma...' : (i18n.language === 'sw' ? 'Tuma Maoni' : 'Submit Review')}

@@ -181,7 +181,7 @@ export default function TrendingNow({ navigate, mobileCategory, getCategoryDispl
                 image={item.cover_image_url || item.cover_image}
                 price={item.price}
                 views={item.views}
-                rank={index + 1}
+                //rank={index + 1}
                 isVerified={item.is_verified || item.store?.is_verified}
                 onClick={() => {
                   // 🔥 Logic yako ya onClick ipo palepale

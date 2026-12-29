@@ -10,6 +10,12 @@ import SupplierOrders from './pages/SupplierOrders';
 import ForgotPassword from './pages/ForgotPassword';
 import AdApprovals from './pages/AdApprovals'; // 🔥 Ingiza
 import RegisterWinga from './pages/RegisterWinga';
+import WingaDashboard from './pages/WingaDashboard';
+import MyCoupons from './pages/MyCoupons';
+import Favorites from './pages/Favorites';
+
+
+
 
 
 
@@ -250,6 +256,10 @@ function AppContent({ session }) {
         <Route path="/forgot-password" element={<ForgotPassword />} />
 
         <Route path="/dashboard/register" element={<Register />} />
+        <Route path="/dashboard/coupons" element={<MyCoupons />} />
+        <Route path="/dashboard/favorites" element={<Favorites />} />
+
+
         
         <Route path="/dashboard/supplier-settings" element={<SupplierAccountSettings session={session} />} />
 
@@ -271,6 +281,8 @@ function AppContent({ session }) {
         <Route path="/agents" element={<Agents />} />
         <Route path="/agent/:id" element={<AgentProfile />} />
         <Route path="/register-winga" element={<RegisterWinga />} />
+        <Route path="/dashboard/agent" element={<WingaDashboard />} />
+
 
 
 <Route 

@@ -5,10 +5,18 @@ import { useTranslation } from 'react-i18next';
 import { useQuery } from '@tanstack/react-query';
 import api from '../axiosConfig';
 
-// 🔥 Fetch agents kutoka backend
-const fetchAgents = async () => {
-  const response = await api.get('/agents/');
-  return response.data.results || response.data || [];
+// 🔥 Fetch agents + current user profile
+const fetchAgentsAndProfile = async () => {
+  const token = localStorage.getItem('access_token');
+  const [agentsRes, profileRes] = await Promise.all([
+    api.get('/agents/'),
+    token
+      ? api.get('/profile/').catch(() => ({ data: null }))
+      : Promise.resolve({ data: null }),
+  ]);
+  const agents = agentsRes.data.results || agentsRes.data || [];
+  const currentProfile = profileRes.data || null;
+  return { agents, currentProfile };
 };
 
 export default function VerifiedWinga({ navigate }) {
@@ -17,15 +25,27 @@ export default function VerifiedWinga({ navigate }) {
   const [showLeft, setShowLeft] = useState(false);
   const [showRight, setShowRight] = useState(false);
 
-  const { data: agents = [], isLoading, isError } = useQuery({
+  const { data, isLoading, isError } = useQuery({
     queryKey: ['verifiedAgents'],
-    queryFn: fetchAgents,
+    queryFn: fetchAgentsAndProfile,
     staleTime: 1000 * 60 * 5,
   });
 
-  // 🔥 Panga kwa ubora na chukua 30 tu kwa ajili ya Dashboard
+  const agents = data?.agents || [];
+  const currentProfile = data?.currentProfile || null;
+
+  // 🔥 Top Agents — toa Winga aliyeingia (jina lake mwenyewe)
   const topAgents = useMemo(() => {
-    const scored = agents.map(agent => {
+    const currentProfileId = currentProfile?.id || null;
+
+    const filtered = agents.filter((agent) => {
+      if (!currentProfileId) return true; // mgeni -> waone wote
+      const agentProfileId =
+        agent.profile_id || agent.profile?.id || agent.profile || null;
+      return String(agentProfileId) !== String(currentProfileId);
+    });
+
+    const scored = filtered.map((agent) => {
       const followers = agent.followers_count || 0;
       const rating = Number(agent.rating) || 0;
       const deals = agent.deals_closed || 0;
@@ -41,7 +61,7 @@ export default function VerifiedWinga({ navigate }) {
     return scored
       .sort((a, b) => b._score - a._score)
       .slice(0, 30);
-  }, [agents]);
+  }, [agents, currentProfile]);
 
   const checkScroll = () => {
     if (scrollRef.current) {
@@ -66,7 +86,6 @@ export default function VerifiedWinga({ navigate }) {
     }
   }, [topAgents]);
 
-  // 🔥 KUFUNGUA UKURASA WA JAMII YA MAWINGA (/agents) - Desktop tab mpya, Mobile navigate
   const openAgentsCommunity = () => {
     const url = '/agents';
     if (window.innerWidth > 1024) {
@@ -76,7 +95,6 @@ export default function VerifiedWinga({ navigate }) {
     }
   };
 
-  // 🔥 SHARE: Inashare link ya jamii ya mawinga (/agents)
   const handleShareAgents = async (e) => {
     e.stopPropagation();
     const shareUrl = `${window.location.origin}/agents`;
@@ -105,7 +123,7 @@ export default function VerifiedWinga({ navigate }) {
         </div>
         <div className="flex gap-2 px-3 py-2 overflow-hidden">
           {[1, 2, 3, 4].map(i => (
-            <div key={i} className="w-[160px] shrink-0 bg-gray-100 dark:bg-[#1a1a1a] rounded-xl p-3 animate-pulse">
+            <div key={i} className="w-[160px] h-[220px] shrink-0 bg-gray-100 dark:bg-[#1a1a1a] rounded-xl p-3 animate-pulse">
               <div className="w-12 h-12 rounded-full bg-gray-300 dark:bg-gray-700 mx-auto mb-2"></div>
               <div className="h-3 w-20 bg-gray-300 dark:bg-gray-700 rounded mx-auto mb-1"></div>
               <div className="h-2 w-16 bg-gray-200 dark:bg-gray-800 rounded mx-auto"></div>
@@ -160,7 +178,7 @@ export default function VerifiedWinga({ navigate }) {
 
         <div
           ref={scrollRef}
-          className="flex flex-nowrap overflow-x-auto overflow-y-hidden scroll-smooth px-1 py-2 w-full gap-2 md:gap-3 snap-mandatory [&::-webkit-scrollbar]:hidden [-ms-overflow-style:none] [scrollbar-width:none]"
+          className="flex flex-nowrap overflow-x-auto overflow-y-hidden scroll-smooth px-1 py-2 w-full gap-2 md:gap-3 snap-mandatory [&::-webkit-scrollbar]:hidden [-ms-overflow-style:none] [scrollbar-width:none] items-stretch"
         >
           {topAgents.map((agent, idx) => (
             <div
@@ -168,12 +186,11 @@ export default function VerifiedWinga({ navigate }) {
               data-aos="fade-right"
               data-aos-delay={idx < 5 ? idx * 80 : 0}
               onClick={openAgentsCommunity}
-              className="flex-[0_0_160px] sm:flex-[0_0_180px] md:flex-[0_0_200px] snap-start cursor-pointer"
+              className="flex-[0_0_160px] sm:flex-[0_0_180px] md:flex-[0_0_200px] snap-start cursor-pointer h-full"
             >
-              <div className="relative bg-white dark:bg-[#111] border border-[#e5e7eb] dark:border-[#334155] rounded-2xl p-3 shadow-sm hover:shadow-md transition-all">
-                <div className="absolute top-2 left-2 bg-[#f97316] text-white text-[9px] font-extrabold px-2 py-0.5 rounded-full z-10">
-                  #{idx + 1}
-                </div>
+              {/* 🔥 Kadi imepunguzwa urefu kutoka 260px -> 220px */}
+              <div className="relative bg-white dark:bg-[#111] border border-[#e5e7eb] dark:border-[#334155] rounded-2xl p-2.5 shadow-sm hover:shadow-md transition-all h-[220px] flex flex-col justify-between">
+                
                 <button
                   onClick={handleShareAgents}
                   className="absolute top-2 right-2 w-7 h-7 rounded-full bg-gray-100 dark:bg-[#1f2937] flex items-center justify-center text-gray-600 dark:text-gray-300 hover:bg-[#f97316] hover:text-white transition-colors z-10"
@@ -181,26 +198,33 @@ export default function VerifiedWinga({ navigate }) {
                 >
                   <Share2 size={14} />
                 </button>
-                <div className="flex flex-col items-center mt-4">
-                  <div className="relative w-14 h-14 md:w-16 md:h-16 rounded-full overflow-hidden bg-gray-100 dark:bg-[#1f2937] mb-2 ring-2 ring-[#f97316]/40">
+
+                <div className="flex flex-col items-center mt-3 flex-1">
+                  <div className="relative w-12 h-12 md:w-14 md:h-14 rounded-full overflow-hidden bg-gray-100 dark:bg-[#1f2937] mb-1.5 ring-2 ring-[#f97316]/40">
                     <img
                       src={agent.profile_image || `https://ui-avatars.com/api/?name=${encodeURIComponent(agent.name || 'Winga')}&background=f97316&color=fff`}
                       alt={agent.name}
                       className="w-full h-full object-cover"
                     />
                     {agent.is_verified && (
-                      <span className="absolute bottom-0 right-0 bg-blue-600 text-white w-5 h-5 rounded-full flex items-center justify-center border-2 border-white dark:border-black">
-                        <ShieldCheck size={12} />
+                      <span className="absolute bottom-0 right-0 bg-blue-600 text-white w-4 h-4 rounded-full flex items-center justify-center border-2 border-white dark:border-black">
+                        <ShieldCheck size={10} />
                       </span>
                     )}
                   </div>
+
                   <h4 className="text-xs md:text-sm font-bold text-gray-900 dark:text-white text-center m-0 truncate w-full">
                     {agent.name}
                   </h4>
-                  <p className="text-[10px] md:text-[11px] text-gray-600 dark:text-gray-300 text-center mt-1.5 line-clamp-3 leading-snug italic">
-                    "{i18n.language === 'sw' ? (agent.bio_sw || agent.bio) : agent.bio}"
-                  </p>
-                  <div className="mt-2 flex items-center gap-2 text-[9px] font-semibold">
+
+                  {/* 🔥 Bio — urefu wa kudumu umepunguzwa */}
+                  <div className="h-[40px] overflow-hidden w-full mt-1">
+                    <p className="text-[10px] md:text-[11px] text-gray-600 dark:text-gray-300 text-center italic leading-snug m-0 line-clamp-3">
+                      "{i18n.language === 'sw' ? (agent.bio_sw || agent.bio) : agent.bio}"
+                    </p>
+                  </div>
+
+                  <div className="mt-1.5 flex items-center gap-2 text-[9px] font-semibold">
                     <span className="flex items-center gap-0.5 text-blue-600 dark:text-blue-400">
                       <Users size={10} /> {agent.followers_count || 0}
                     </span>
@@ -208,10 +232,12 @@ export default function VerifiedWinga({ navigate }) {
                       <Star size={10} fill="currentColor" /> {agent.rating}
                     </span>
                   </div>
-                  <div className="mt-1.5 flex items-center gap-1 text-[9px] text-blue-600 dark:text-blue-400 font-semibold">
-                    <ShieldCheck size={10} />
-                    <span>{i18n.language === 'sw' ? 'Amethibitishwa' : 'Verified'}</span>
-                  </div>
+                </div>
+
+                {/* Verified badge chini kabisa */}
+                <div className="flex items-center justify-center gap-1 text-[9px] text-blue-600 dark:text-blue-400 font-semibold mt-1">
+                  <ShieldCheck size={10} />
+                  <span>{i18n.language === 'sw' ? 'Amethibitishwa' : 'Verified'}</span>
                 </div>
               </div>
             </div>

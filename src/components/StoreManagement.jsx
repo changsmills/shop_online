@@ -179,7 +179,7 @@ const StoreManagement = ({
         </div>
 
         {/* ===== CATEGORY BADGES ===== */}
-        <div className="flex flex-wrap gap-2 mb-6">
+        <div className="flex flex-wrap gap-2 mb-6 ">
           {actualStoreSubCats.length > 0 ? (
             actualStoreSubCats.map((sub) => (
               <div key={sub.id} className="relative">

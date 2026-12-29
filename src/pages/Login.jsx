@@ -22,74 +22,110 @@ const Login = () => {
 
   // 🔥 TENGENEZA FUNCTION MOJA YA KUHANDLE ROUTING ILI KUSIWE NA CODE MARA MBILI
   const handleUserRouting = (userProfile) => {
-    const role = userProfile.role;
+  const role = userProfile.role;
 
-    // 1. KAMA NI SUPER ADMIN AU ADMIN
-    if (role === 'super_admin' || role === 'admin' || userProfile.is_staff === true) {
-      toast.success("Karibu Admin! Inaelekeza kwenye Admin Dashboard...", { duration: 2000 });
-      setTimeout(() => navigate('/admin/stores', { replace: true }), 2000);
+  // 1. SUPER ADMIN / ADMIN
+  if (role === 'super_admin' || role === 'admin' || userProfile.is_staff === true) {
+    toast.success("Karibu Admin! Inaelekeza kwenye Admin Dashboard...", { duration: 2000 });
+    setTimeout(() => navigate('/admin/stores', { replace: true }), 2000);
+    return;
+  }
+
+  // 2. SUPPLIER
+  if (role === 'supplier') {
+    if (userProfile.is_otp_verified === false || userProfile.is_otp_verified === undefined) {
+      toast("Tafadhali thibitisha akaunti yako kwa OTP kwanza.", { icon: '🔐', duration: 3000 });
+      setTimeout(() => navigate('/verify-seller-otp', { replace: true }), 3000);
+      return;
+    }
+    return 'need_store_info';
+  }
+
+  // 🔥 3. WINGA (AGENT)
+  if (role === 'agent') {
+    toast.success("Karibu Winga! Inaelekeza kwenye Dashboard yako...", {
+      icon: '🏅',
+      duration: 2500,
+    });
+    setTimeout(() => navigate('/dashboard/agent', { replace: true }), 2500);
+    return 'agent';
+  }
+
+  // 4. BUYER (Mteja wa kawaida)
+  toast.success("Karibu Mteja!", { duration: 2500 });
+  const from = location.state?.from || '/dashboard';
+  setTimeout(() => {
+    toast.dismiss();
+    navigate(from, { replace: true });
+  }, 2500);
+};
+
+useEffect(() => {
+  const checkAuth = async () => {
+    const token = localStorage.getItem("access_token");
+    if (!token) {
+      setIsCheckingAuth(false);
       return;
     }
 
-    // 2. KAMA NI SUPPLIER
-    if (role === 'supplier') {
-      if (userProfile.is_otp_verified === false || userProfile.is_otp_verified === undefined) {
-        toast("Tafadhali thibitisha akaunti yako kwa OTP kwanza.", { icon: '🔐', duration: 3000 });
-        setTimeout(() => navigate('/verify-seller-otp', { replace: true }), 3000);
+    try {
+      const profileRes = await api.get('/profile/', {
+        headers: { Authorization: `Bearer ${token}` },
+      });
+      const userProfile = profileRes.data;
+      const role = userProfile.role;
+
+      // 🔥 Routing kimya kimya (hakuna toast, hakuna setTimeout)
+      // 1. Admin
+      if (role === 'super_admin' || role === 'admin' || userProfile.is_staff === true) {
+        navigate('/admin/stores', { replace: true });
         return;
       }
-      
-      // Tunahitaji kuvuta store yake hapa (Hii itafanyika kwenye function inayomwita)
-      return 'need_store_info'; 
-    }
 
-    // 3. KAMA NI MTEJA WA KAWAIDA
-    toast.success("Karibu Mteja!", { duration: 3000 });
-    const from = location.state?.from || '/dashboard';
-    setTimeout(() => { toast.dismiss(); navigate(from, { replace: true }); }, 3000);
+      // 2. Supplier
+      if (role === 'supplier') {
+        if (!userProfile.is_otp_verified) {
+          navigate('/verify-seller-otp', { replace: true });
+          return;
+        }
+        const storeRes = await api.get('/stores/', {
+          params: { owner: userProfile.id },
+          headers: { Authorization: `Bearer ${token}` },
+        });
+        const stores = storeRes.data.results || storeRes.data || [];
+        if (stores.length > 0) {
+          const store = stores[0];
+          const verificationStatus = store.verification_status || store.status;
+          if (verificationStatus === 'pending' || verificationStatus === 'unverified') {
+            navigate(`/store-pending/${store.id}`, { replace: true });
+          } else {
+            navigate(`/dashboard/sellerboard/${store.id}`, { replace: true });
+          }
+        } else {
+          navigate('/create-store', { replace: true });
+        }
+        return;
+      }
+
+      // 🔥 3. Winga (Agent)
+      if (role === 'agent') {
+        navigate('/dashboard/agent', { replace: true });
+        return;
+      }
+
+      // 4. Buyer
+      const from = location.state?.from || '/dashboard';
+      navigate(from, { replace: true });
+
+    } catch (err) {
+      localStorage.removeItem('access_token');
+      localStorage.removeItem('refresh_token');
+      setIsCheckingAuth(false);
+    }
   };
 
-  useEffect(() => {
-    const checkAuth = async () => {
-      const token = localStorage.getItem("access_token");
-      if (!token) {
-        setIsCheckingAuth(false);
-        return;
-      }
-      try {
-        const profileRes = await api.get('/profile/', { headers: { Authorization: `Bearer ${token}` } });
-        const userProfile = profileRes.data;
-        
-        const routingResult = handleUserRouting(userProfile);
-
-        // Kama ni supplier, tunahitaji kuvuta store info kwanza
-        if (routingResult === 'need_store_info') {
-           const storeRes = await api.get('/stores/', { params: { owner: userProfile.id }, headers: { Authorization: `Bearer ${token}` } });
-            if (storeRes.data && storeRes.data.length > 0) {
-              const store = storeRes.data[0];
-              const storeId = store.id;
-              const verificationStatus = store.verification_status || store.status;
-              if (verificationStatus === 'pending' || verificationStatus === 'unverified') {
-                toast("Store yako inasubiri kupitishwa na Admin.", { icon: '⏳', duration: 3000 });
-                setTimeout(() => navigate(`/store-pending/${storeId}`, { replace: true }), 3000);
-              } else {
-                toast.success("Karibu Muuzaji! Inaelekeza kwenye Dashboard yako...", { duration: 3000 });
-                setTimeout(() => navigate(`/dashboard/sellerboard/${storeId}`, { replace: true }), 3000);
-              }
-            } else {
-              toast.success("Karibu Muuzaji! Tafadhali unda duka lako kwanza.", { duration: 3000 });
-              setTimeout(() => navigate('/create-store', { replace: true }), 3000);
-            }
-        }
-
-      } catch (err) {
-        localStorage.removeItem('access_token');
-        localStorage.removeItem('refresh_token');
-        setIsCheckingAuth(false);
-      }
-    };
-    checkAuth();
-  }, [navigate]);
+  checkAuth();
+}, [navigate, location.state]);
 
   const handleLogin = async (e) => {
     e.preventDefault();

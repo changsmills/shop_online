@@ -12,7 +12,8 @@ from products.models import (
     ShippingMethod, Brand, Lead,
     ProductVariation ,
         Order,
-        StoreStatus, ProductReview, Agent, AgentTestimonial, StoreAgentRequest, AgentReview 
+        StoreStatus, ProductReview, Agent, AgentTestimonial, StoreAgentRequest,
+          AgentReview,  Coupon, Favorite, 
 
 )
 
@@ -498,15 +499,30 @@ class AgentReviewSerializer(serializers.ModelSerializer):
         read_only_fields = ['user', 'agent', 'created_at']  # 🔥 Ongeza created_at
 
 
+# ============================================================
+# 🔥 COUPON SERIALIZER (MPYA)
+# ============================================================
+class CouponSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = Coupon
+        fields = '__all__'
+        read_only_fields = [
+            'id', 'user', 'code', 'is_gift', 'is_used', 'used_at', 'created_at'
+        ]
+
+
 class AgentSerializer(serializers.ModelSerializer):
     name = serializers.CharField(source='profile.full_name', read_only=True)
     profile_image = serializers.URLField(source='profile.avatar_url', read_only=True)
     bio = serializers.CharField(source='profile.bio', read_only=True)
     profile_id = serializers.UUIDField(source='profile.id', read_only=True)
-    category_name = serializers.CharField(source='category.name', read_only=True)
-    category_name_sw = serializers.CharField(source='category.name_sw', read_only=True)
+    category_name = serializers.CharField(source='category.name', read_only=True, allow_null=True)
+    category_name_sw = serializers.CharField(source='category.name_sw', read_only=True, allow_null=True)
     testimonials = AgentTestimonialSerializer(many=True, read_only=True)
     reviews = AgentReviewSerializer(many=True, read_only=True)
+
+    # 🔥 Maduka ambayo Winga ameidhinishwa
+    approved_stores = serializers.SerializerMethodField()
 
     class Meta:
         model = Agent
@@ -517,18 +533,122 @@ class AgentSerializer(serializers.ModelSerializer):
             'followers_count', 'specialization', 'category_id',
             'category_name', 'category_name_sw', 'messenger_url',
             'tweet', 'tweet_sw', 'status', 'testimonials', 'reviews',
-            # 🔥 FIELDS MPYA
             'phone', 'physical_address', 'id_type', 'id_number',
-            'id_image_url', 'selfie_url', 'application_status', 'applied_at'
+            'id_image_url', 'selfie_url', 'application_status', 'applied_at',
+            # 🔥 MPYA
+            'approved_stores',
         ]
 
+    def get_approved_stores(self, obj):
+        from products.models import StoreAgentRequest, StoreEngine
+
+        # Pata store IDs ambazo Winga huyu ameidhinishwa
+        approved_reqs = StoreAgentRequest.objects.filter(
+            agent=obj, status='approved'
+        ).values_list('store_id', flat=True)
+
+        stores = StoreEngine.objects.filter(id__in=approved_reqs)
+
+        return [
+            {
+                'id': str(s.id),
+                'store_name': s.store_name,
+                'store_logo_url': getattr(s, 'store_logo_url', None) or (
+                    s.store_logo.url if getattr(s, 'store_logo', None) else None
+                ),
+                'store_banner_url': getattr(s, 'store_banner_url', None) or (
+                    s.store_banner.url if getattr(s, 'store_banner', None) else None
+                ),
+                'city': s.city,
+                'physical_address': s.physical_address,
+                'is_verified': s.is_verified,
+                'rating': float(getattr(s, 'rating', 0) or 0),
+            }
+            for s in stores
+        ]
 
 class StoreAgentRequestSerializer(serializers.ModelSerializer):
     agent_name = serializers.CharField(source='agent.profile.full_name', read_only=True)
     store_name = serializers.CharField(source='store.store_name', read_only=True)
-    category_name = serializers.CharField(source='category.name', read_only=True)
+    category_name = serializers.CharField(source='category.name', read_only=True, allow_null=True)
+
+    # 🔥 Vuta location kutoka Agent
+    location = serializers.SerializerMethodField()
+
+    # 🔥 Taarifa za ziada za Winga
+    agent_profile = serializers.SerializerMethodField()
+    agent_rating = serializers.SerializerMethodField()
+    agent_deals = serializers.SerializerMethodField()
+    agent_clients = serializers.SerializerMethodField()
+    agent_stores = serializers.SerializerMethodField()
 
     class Meta:
         model = StoreAgentRequest
         fields = '__all__'
         read_only_fields = ['agent', 'status', 'created_at', 'responded_at']
+
+    def get_location(self, obj):
+        if obj.agent and getattr(obj.agent, 'location', None):
+            return obj.agent.location
+        if getattr(obj, 'physical_address', None):
+            return obj.physical_address
+        if obj.agent and getattr(obj.agent, 'physical_address', None):
+            return obj.agent.physical_address
+        return '—'
+
+    def get_agent_profile(self, obj):
+        profile = obj.agent.profile if obj.agent and obj.agent.profile else None
+        if not profile:
+            return {}
+
+        # 🔥 phone ipo kwenye Agent, sio Profile
+        phone = (
+            getattr(obj.agent, 'phone', None)
+            or getattr(profile, 'phone_number', None)
+            or getattr(profile, 'phone', None)
+            or ''
+        )
+
+        return {
+            'full_name': profile.full_name,
+            'email': profile.email,
+            'username': getattr(profile, 'username', None),
+            'avatar_url': getattr(profile, 'avatar_url', None),
+            'phone_number': phone,
+        }
+
+    def get_agent_rating(self, obj):
+        return float(obj.agent.rating) if obj.agent and obj.agent.rating is not None else 0.0
+
+    def get_agent_deals(self, obj):
+        return obj.agent.deals_closed if obj.agent else 0
+
+    def get_agent_clients(self, obj):
+        return obj.agent.clients_served if obj.agent else 0
+
+    def get_agent_stores(self, obj):
+        return obj.agent.verified_stores if obj.agent else 0
+    
+class FavoriteSerializer(serializers.ModelSerializer):
+    product = ProductsEngineSerializer(read_only=True)
+    product_id = serializers.UUIDField(write_only=True)
+
+    class Meta:
+        model = Favorite
+        fields = ['id', 'product', 'product_id', 'created_at']
+
+    def create(self, validated_data):
+        product_id = validated_data.pop('product_id')
+        try:
+            product = ProductsEngine.objects.get(id=product_id)
+        except ProductsEngine.DoesNotExist:
+            raise serializers.ValidationError({'product_id': 'Bidhaa haipo.'})
+
+        # Zuia duplicate
+        request = self.context.get('request')
+        profile = request.user.profile if request and request.user.is_authenticated else None
+
+        if profile and Favorite.objects.filter(user=profile, product=product).exists():
+            raise serializers.ValidationError({'detail': 'Bidhaa hii tayari ipo kwenye favorites.'})
+
+        return Favorite.objects.create(**validated_data, product=product)

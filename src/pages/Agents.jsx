@@ -225,35 +225,40 @@ export default function Agents() {
 
   return (
     <div className="min-h-screen bg-[#f8f8f8] dark:bg-black font-sans pb-20">
+      
       {/* HEADER */}
-      <div className="sticky top-0 z-40 bg-white dark:bg-[#0a0a0a] border-b border-gray-200 dark:border-gray-800 px-4 py-3 flex items-center justify-between gap-3">
-        <div className="flex items-center gap-3">
-          <button
-            onClick={() => navigate(-1)}
-            className="p-1.5 rounded-full hover:bg-gray-100 dark:hover:bg-gray-800 text-gray-700 dark:text-white"
-          >
-            <ArrowLeft size={22} />
-          </button>
-          <h1 className="text-base md:text-lg font-extrabold text-gray-900 dark:text-white m-0">
-            {i18n.language === 'sw' ? 'Jamii ya Mawinga' : 'Winga Community Feed'}
-          </h1>
-        </div>
-        <div className="flex items-center gap-2">
-          <button
-            onClick={() => setMobileFiltersOpen(true)}
-            className="lg:hidden flex items-center gap-1 px-2.5 py-1.5 rounded-full border border-gray-300 dark:border-gray-700 text-gray-700 dark:text-gray-200 text-xs font-semibold"
-          >
-            <Filter size={14} /> {i18n.language === 'sw' ? 'Chuja' : 'Filter'}
-          </button>
-          <button
-            onClick={handleShareAll}
-            className="flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-[#f97316] text-white text-xs font-bold hover:bg-orange-600 transition-colors active:scale-95"
-          >
-            <Share2 size={14} />
-            <span className="hidden sm:inline">{i18n.language === 'sw' ? 'Share Wote' : 'Share All'}</span>
-          </button>
-        </div>
-      </div>
+<div className="sticky top-0 z-40 bg-white dark:bg-[#0a0a0a] border-b border-gray-200 dark:border-gray-800 px-3 sm:px-4 py-3 flex items-center justify-between gap-2">
+  <div className="flex items-center gap-2 sm:gap-3 flex-1 min-w-0">
+    <button
+      onClick={() => navigate(-1)}
+      className="p-1.5 rounded-full hover:bg-gray-100 dark:hover:bg-gray-800 text-gray-700 dark:text-white shrink-0"
+    >
+      <ArrowLeft size={22} />
+    </button>
+    <h1 className="text-sm sm:text-base md:text-lg font-extrabold text-gray-900 dark:text-white m-0 truncate">
+      {i18n.language === 'sw' ? 'Jamii ya Mawinga' : 'Winga Community Feed'}
+    </h1>
+  </div>
+
+  <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
+    <button
+      onClick={() => setMobileFiltersOpen(true)}
+      className="lg:hidden flex items-center gap-1 px-2.5 py-1.5 rounded-full border border-gray-300 dark:border-gray-700 text-gray-700 dark:text-gray-200 text-xs font-semibold"
+    >
+      <Filter size={14} />
+      <span className="hidden xs:inline">{i18n.language === 'sw' ? 'Chuja' : 'Filter'}</span>
+    </button>
+    <button
+      onClick={handleShareAll}
+      className="flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-[#f97316] text-white text-xs font-bold hover:bg-orange-600 transition-colors active:scale-95"
+    >
+      <Share2 size={14} />
+      <span className="hidden sm:inline">
+        {i18n.language === 'sw' ? 'Share Wote' : 'Share All'}
+      </span>
+    </button>
+  </div>
+</div>
 
       {/* MAIN LAYOUT */}
       <div className="max-w-6xl mx-auto px-4 pt-4 flex gap-6">

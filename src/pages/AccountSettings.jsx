@@ -246,6 +246,9 @@ const AccountSettings = () => {
     return <span className={`text-[10px] font-bold px-2 py-0.5 rounded-full ${r.color}`}>{r.label}</span>;
   };
 
+const isAlreadyWinga = profile?.role === 'agent';
+const wingaDashboardUrl = '/dashboard/agent';
+
   // ========== ORODHA YA SETTINGS ==========
   const mainSettings = [
     { icon: <ClipboardList size={18} />, label: i18n.language === 'sw' ? 'Simamia Oda' : 'Manage Orders', onClick: () => requireAuth('/dashboard/orders') },
@@ -554,57 +557,96 @@ const AccountSettings = () => {
         {showProfile && <ProfileHeaderCard />}
 
         {/* 🔥 DESKTOP: Kitufe cha Kuwa Winga */}
-        {showBecomeWinga && (
-          <div className="hidden md:block bg-white dark:bg-[#111] p-4 rounded-xl mb-2 border border-orange-200 dark:border-orange-900/40">
-            <div className="flex items-center justify-between gap-4">
-              <div className="flex items-center gap-3">
-                <div className="w-10 h-10 rounded-full bg-orange-50 dark:bg-orange-900/30 flex items-center justify-center">
-                  <Store size={20} className="text-[#ff6a00]" />
-                </div>
-                <div>
-                  <h3 className="text-sm font-bold text-gray-900 dark:text-white m-0">
-                    {i18n.language === 'sw' ? 'Kuwa Winga wa Duka' : 'Become a Store Winga'}
-                  </h3>
-                  <p className="text-xs text-gray-500 dark:text-gray-400 m-0">
-                    {i18n.language === 'sw'
-                      ? 'Kuwa mwakilishi wa duka na upate commission kwa kila mauzo.'
-                      : 'Represent a store and earn commission on every sale.'}
-                  </p>
-                </div>
-              </div>
-              <button
-                onClick={() => goToPage('/register-winga')}
-                className="px-4 py-2 bg-[#ff6a00] hover:bg-[#e55a00] text-white text-xs font-bold rounded-lg transition-colors"
-              >
-                {i18n.language === 'sw' ? 'Jiunge Sasa' : 'Join Now'}
-              </button>
-            </div>
-          </div>
-        )}
+{showBecomeWinga && (
+  <div className="hidden md:block bg-white dark:bg-[#111] p-4 rounded-xl mb-2 border border-orange-200 dark:border-orange-900/40">
+    <div className="flex items-center justify-between gap-4">
+      <div className="flex items-center gap-3">
+        <div className="w-10 h-10 rounded-full bg-orange-50 dark:bg-orange-900/30 flex items-center justify-center">
+          <Store size={20} className="text-[#ff6a00]" />
+        </div>
+        <div>
+          <h3 className="text-sm font-bold text-gray-900 dark:text-white m-0">
+            {isAlreadyWinga
+              ? (i18n.language === 'sw' ? 'Wewe ni Winga Tayari' : 'You are already a Winga')
+              : (i18n.language === 'sw' ? 'Kuwa Winga wa Duka' : 'Become a Store Winga')}
+          </h3>
+          <p className="text-xs text-gray-500 dark:text-gray-400 m-0">
+            {isAlreadyWinga
+              ? (i18n.language === 'sw'
+                  ? 'Bonyeza kuona Dashboard yako ya Winga.'
+                  : 'Click to view your Winga Dashboard.')
+              : (i18n.language === 'sw'
+                  ? 'Kuwa mwakilishi wa duka na upate commission kwa kila mauzo.'
+                  : 'Represent a store and earn commission on every sale.')}
+          </p>
+        </div>
+      </div>
 
-        {/* 🔥 MOBILE: Kuwa Winga */}
-        {showBecomeWinga && (
-          <div className="md:hidden bg-white dark:bg-[#111] mb-2 rounded-xl overflow-hidden">
-            <button
-              onClick={() => navigate('/register-winga')}
-              className="w-full flex items-center justify-between px-4 py-3.5 border-b border-gray-100 dark:border-gray-800 hover:bg-orange-50 dark:hover:bg-[#2a1a0a] transition-colors"
-            >
-              <div className="flex items-center gap-3">
-                <Store size={18} className="text-[#ff6a00]" />
-                <div className="text-left">
-                  <span className="text-sm font-medium text-gray-900 dark:text-white block">
-                    {i18n.language === 'sw' ? 'Kuwa Winga wa Duka' : 'Become a Store Winga'}
-                  </span>
-                  <span className="text-[10px] text-gray-500 dark:text-gray-400">
-                    {i18n.language === 'sw' ? 'Lipwa commission kwa kuwakilisha bidhaa' : 'Earn commission representing products'}
-                  </span>
-                </div>
-              </div>
-              <ChevronRight size={16} className="text-[#ff6a00]" />
-            </button>
-          </div>
-        )}
+      {isAlreadyWinga ? (
+        <button
+          onClick={() => goToPage(wingaDashboardUrl)}
+          className="px-4 py-2 bg-green-600 hover:bg-green-700 text-white text-xs font-bold rounded-lg transition-colors flex items-center gap-1"
+        >
+          ✅ {i18n.language === 'sw' ? 'Dashboard ya Winga' : 'Winga Dashboard'}
+        </button>
+      ) : (
+        <button
+          onClick={() => goToPage('/register-winga')}
+          className="px-4 py-2 bg-[#ff6a00] hover:bg-[#e55a00] text-white text-xs font-bold rounded-lg transition-colors"
+        >
+          {i18n.language === 'sw' ? 'Jiunge Sasa' : 'Join Now'}
+        </button>
+      )}
+    </div>
+  </div>
+)}
 
+{/* 🔥 MOBILE: Kuwa Winga */}
+{showBecomeWinga && (
+  <div className="md:hidden bg-white dark:bg-[#111] mb-2 rounded-xl overflow-hidden">
+    <button
+      onClick={() => {
+        if (isAlreadyWinga) {
+          navigate(wingaDashboardUrl);
+        } else {
+          navigate('/register-winga');
+        }
+      }}
+      className={`w-full flex items-center justify-between px-4 py-3.5 border-b border-gray-100 dark:border-gray-800 transition-colors ${
+        isAlreadyWinga
+          ? 'hover:bg-green-50 dark:hover:bg-green-900/20'
+          : 'hover:bg-orange-50 dark:hover:bg-[#2a1a0a]'
+      }`}
+    >
+      <div className="flex items-center gap-3">
+        <Store size={18} className={isAlreadyWinga ? 'text-green-600' : 'text-[#ff6a00]'} />
+        <div className="text-left">
+          <span className="text-sm font-medium text-gray-900 dark:text-white block">
+            {isAlreadyWinga
+              ? (i18n.language === 'sw' ? 'Wewe ni Winga Tayari' : 'You are already a Winga')
+              : (i18n.language === 'sw' ? 'Kuwa Winga wa Duka' : 'Become a Store Winga')}
+          </span>
+          <span className="text-[10px] text-gray-500 dark:text-gray-400">
+            {isAlreadyWinga
+              ? (i18n.language === 'sw' ? 'Bonyeza kuona Dashboard yako' : 'Tap to view your Dashboard')
+              : (i18n.language === 'sw' ? 'Lipwa commission kwa kuwakilisha bidhaa' : 'Earn commission representing products')}
+          </span>
+        </div>
+      </div>
+
+      {isAlreadyWinga ? (
+        <div className="flex items-center gap-1.5">
+          <span className="text-[10px] font-bold px-2 py-1 rounded-full bg-green-100 text-green-700 dark:bg-green-900/40 dark:text-green-300">
+            ✅ {i18n.language === 'sw' ? 'Winga' : 'Winga'}
+          </span>
+          <ChevronRight size={16} className="text-green-600" />
+        </div>
+      ) : (
+        <ChevronRight size={16} className="text-[#ff6a00]" />
+      )}
+    </button>
+  </div>
+)}
         <SettingsListMobile />
 
         {/* 🔥 LOGOUT KWENYE MAIN CONTENT (Mobile) */}
